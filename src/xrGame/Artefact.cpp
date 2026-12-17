@@ -236,10 +236,9 @@ void CArtefact::SwitchAfParticles(bool bOn)
 
 		if (m_ParticlesBoneID == BI_NONE)
 		{
-			shared_str message;
-			message.printf("Can`t find particle bone [%s]", m_sParticlesBone.c_str());
-
-			R_ASSERT2(m_ParticlesBoneID != BI_NONE, message.c_str());
+			// [GW compat] GW's artefacts (cev_plastin_*) name a bone their model lacks: play on the object
+			PPlayer->StartParticles(m_sParticlesName, dir, ID(), -1, false);
+			return;
 		}
 
 		PPlayer->StartParticles(m_sParticlesName, m_ParticlesBoneID, dir, ID(), -1, false);

@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "UIXmlInit.h"
 #include "../../xrEngine/IGame_Level.h"
 #include "UIFontDefines.h"
@@ -1235,13 +1235,15 @@ bool CUIXmlInit::InitCustomEdit(CUIXml& xml_doc, const char* path, int index, CU
 	bool read_only      = (xml_doc.ReadAttribInt(path, index, "read_only", 0) == 1);
 	bool file_name_mode = (xml_doc.ReadAttribInt(path, index, "file_name_mode", 0) == 1);
 
-	const bool Utf8 = xml_doc.ReadAttribInt(path, index, "utf8", 0) == 1;
+	// [GW compat] typed characters reach an edit box only in utf8 mode (SDL text input), and GW's
+	// xml has no utf8 attribute: plain text boxes default to utf8
+	const bool Utf8 = xml_doc.ReadAttribInt(path, index, "utf8", (file_name_mode || num_only || read_only) ? 0 : 1) == 1;
 
 	if ( Utf8 || file_name_mode || read_only || num_only || 0 < max_count )
 	{
 		if ( max_count <= 0 )
 		{
-			max_count = 32;
+			max_count = Utf8 && !file_name_mode && !num_only && !read_only ? 64 : 32;
 		}
 		pWnd->Init( max_count, num_only, read_only, file_name_mode, Utf8 );
 	}

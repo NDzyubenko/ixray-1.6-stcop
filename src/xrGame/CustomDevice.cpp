@@ -1,4 +1,4 @@
-#include "StdAfx.h"
+﻿#include "StdAfx.h"
 #include "CustomDevice.h"
 #include "Inventory.h"
 #include "InventoryWeaponSlotLayout.h"
@@ -340,7 +340,17 @@ void CCustomDevice::OnStateSwitch(u8 S)
 	{
 		g_player_hud->attach_item(this);
 		m_sounds.PlaySound("sndShow", Fvector().set(0, 0, 0), this, true, false);
-		PlayHUDMotion(m_bFastAnimMode ? "anm_show_fast" : "anm_show", EHudMixType::eNoMix, S);
+		{
+			const u32 gw_t = PlayHUDMotion(m_bFastAnimMode ? "anm_show_fast" : "anm_show", EHudMixType::eNoMix, S);
+			// [GW compat] a missing show motion left the device stuck in eShowing, invisible
+			if (gw_t == 0)
+			{
+				Msg("! [GW compat] device [%s] has no show motion", cNameSect().c_str());
+				SetPending(true);
+				OnAnimationEnd(eShowing);
+				break;
+			}
+		}
 		SetPending(true);
 	}break;
 	case eHiding:

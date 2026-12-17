@@ -132,6 +132,12 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, const char
 
 	time_manager().load(source);
 	spawns().load(source, file_name);
+	// [GW compat] the start smart chosen for a new game (set_start_position_from_smart) stays set for the
+	// whole session and spawns().load looks it up again: a saved game must keep the actor where it was saved
+	{
+		extern int g_start_game_vertex_id;
+		g_start_game_vertex_id = 0;
+	}
 	graph().on_load();
 	objects().load(source);
 

@@ -39,6 +39,13 @@
 
 using namespace luabind;
 
+// [GW compat] GW's engine had give_game_news(caption, news, icon, faction, delay, show_time);
+// GW's utils.news_faction (capture news and others) calls it. The faction only tagged the news there.
+static void GiveGameNewsFaction(CScriptGameObject* self, const char* caption, const char* news, const char* texture_name, const char* /*faction*/, int delay, int show_time)
+{
+	self->GiveGameNews(caption, news, texture_name, delay, show_time);
+}
+
 // [GW compat] see script_game_object_gw_compat.cpp
 luabind::object	gw_best_danger_snapshot		(CScriptGameObject* self);
 bool			gw_is_npc_indoors			(CScriptGameObject* self, float Threshold);
@@ -162,6 +169,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
 		.def("disable_info_portion",		&CScriptGameObject::DisableInfoPortion)
 		.def("give_game_news",				(void (CScriptGameObject::*)(const char*,const char*,const char*,int,int))(&CScriptGameObject::GiveGameNews))
 		.def("give_game_news",				(void (CScriptGameObject::*)(const char*,const char*,const char*,int,int,int))(&CScriptGameObject::GiveGameNews))
+		.def("give_game_news",				&GiveGameNewsFaction)
 		.def("give_game_news",				(bool (CScriptGameObject::*)(const char*,const char*,Frect,int,int))(&CScriptGameObject::GiveGameNews))
 
         .def("give_talk_message",			(void (CScriptGameObject::*)(const char*,const char*,Frect,const char*))(&CScriptGameObject::AddIconedTalkMessage))

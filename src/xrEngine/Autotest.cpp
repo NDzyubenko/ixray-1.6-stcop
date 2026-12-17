@@ -11,6 +11,9 @@
 
 #include "../Include/xrRender/RenderDeviceRender.h"
 #include "../xrRHI/RHI.h"
+#ifdef IXR_WINDOWS
+extern bool g_BorderlessWindow;
+#endif
 
 extern int fps_limit, main_menu_fps_limit;
 
@@ -250,6 +253,10 @@ namespace Autotest
 			ignore_error_window = true;
 
 			psDeviceFlags.set(rsFullscreen, FALSE);
+#ifdef IXR_WINDOWS
+			// [GW compat] rs_fullscreen is borderless fullscreen now; a hidden borderless window has no size
+			g_BorderlessWindow = false;
+#endif
 
 			Msg("~ [autotest] frames=%u warmup=%u", s_target, s_warmup);
 

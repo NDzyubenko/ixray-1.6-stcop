@@ -21,6 +21,9 @@ IC bool compare_safe(const luabind::object& o1, const luabind::object& o2)
 #if XRAY_EXCEPTIONS
 #	define process_error \
 		catch(luabind::error &e) {\
+			/* [GW compat] the message (with traceback) is on the failed state's stack */\
+			lua_State* ErrL = e.state();\
+			Msg("! [LUA] %s", (ErrL && lua_isstring(ErrL, -1)) ? lua_tostring(ErrL, -1) : e.what());\
 			g_pScriptEngine->print_output(g_pScriptEngine->lua(),"",LUA_ERRRUN);\
 		}
 #else

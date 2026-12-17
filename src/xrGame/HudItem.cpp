@@ -1,4 +1,4 @@
-#include "StdAfx.h"
+﻿#include "StdAfx.h"
 #include "script_game_object.h"
 #include "HudItem.h"
 #include "physic_item.h"
@@ -318,7 +318,15 @@ void CHudItem::OnStateSwitch(u8 S)
 	case ePrepareDetector:
 	{
 		SetPending(true);
-		PlayHUDMotion(SetCurrentStateAnimation("anm_prepare_detector"), EHudMixType::eMixAll, ePrepareDetector);
+		{
+			const u32 gw_t = PlayHUDMotion(SetCurrentStateAnimation("anm_prepare_detector"), EHudMixType::eMixAll, ePrepareDetector);
+			// [GW compat] the motion may be missing from the hands model: then it never ends, finish now
+			if (gw_t == 0)
+			{
+				OnAnimationEnd(ePrepareDetector);
+				break;
+			}
+		}
 
 		if (m_eSoundsFlags.test(ESoundsFlags::sf_prepare_detector))
 		{
@@ -379,6 +387,19 @@ void CHudItem::OnAnimationEnd(u8 state)
 	}
 	case ePrepareDetector:
 	{
+		// [GW compat] GW's prepare animations have no "Left" motion mark, so the detector was never
+		// brought up: bring it up when the animation ends, if the mark didn't do it
+		if (CActor* pActor = m_object && m_object->H_Parent() ? m_object->H_Parent()->cast_actor() : nullptr)
+		{
+			if (CCustomDevice* dev = pActor->GetDevice(true))
+			{
+				if (dev->GetState() == eHidden)
+				{
+					dev->SwitchState(eShowing);
+					dev->TurnDetectorInternal(true);
+				}
+			}
+		}
 		SwitchState(eIdle);
 		break;
 	}

@@ -528,7 +528,9 @@ struct raii_guard
 		if (!m_error_code)
 			return;
 
-		R_ASSERT2(!m_error_code, m_error_description);
+		// [GW compat] a script error is logged and the game goes on, as on GW's engine:
+		// GW's scripts have errors the old engine never stopped on
+		Msg("! [LUA] script error %d: %s", m_error_code, m_error_description);
 	}
 }; // struct raii_guard
 
@@ -545,6 +547,10 @@ bool CScriptStorage::print_output(lua_State *L, const char* caScriptFileName, in
 		const char* err = lua_tostring(L, -1);
 		Msg("[LUA] Error in debug.traceback() call: %s\n", err);
 	}
+	else if (iErorCode && lua_isstring(L, -1)) {
+		Msg("%s", lua_tostring(L, -1)); // [GW compat] the traceback was computed and dropped
+	}
+	lua_pop(L, 2); // traceback result (or its error) and the debug table
 #endif
 
 	const char* err = "see call_stack for details!";

@@ -1,4 +1,4 @@
-///////////////////////////////////////////////////////////////
+﻿///////////////////////////////////////////////////////////////
 // ParticlesPlayer.cpp
 // интерфейс для проигрывания партиклов на объекте
 ///////////////////////////////////////////////////////////////
@@ -319,6 +319,13 @@ void TParticlesPlayer::GetBonePos(CObject* pObject, u16 bone_id, const Fvector& 
 {
 	VERIFY(pObject);
 	IKinematics* pKinematics = PKinematics(pObject->Visual()); VERIFY(pKinematics);
+	// [GW compat] GW artefacts list particle bones their model lacks (or have no kinematics): use the object origin
+	if (!pKinematics || bone_id == BI_NONE || bone_id >= pKinematics->LL_BoneCount())
+	{
+		result = offset;
+		pObject->XFORM().transform_tiny(result);
+		return;
+	}
 	CBoneInstance& l_tBoneInstance = pKinematics->LL_GetBoneInstance(bone_id);
 
 	result = offset;

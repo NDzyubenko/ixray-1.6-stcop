@@ -200,7 +200,7 @@ void CEngineApp::LoadEnd()
 {
 	ll_dwReference--;
 	if (0 == ll_dwReference) {
-		//Msg("* phase time: %d ms", phase_timer.GetElapsed_ms());
+		Msg("* [load] phase time: %u ms", phase_timer.GetElapsed_ms()); // [GW compat] load time in the log
 		//Msg("* phase cmem: %d K", Memory.mem_usage() / 1024);
 		//Console->Execute("stat_memory");
 		g_appLoaded = true;
@@ -249,7 +249,8 @@ void CEngineApp::SetLoadStageTitle(const char* _ls_title)
 		GLoadingScreen->SetStageTitle(_ls_title);
 	}
 	
-	Log(_ls_title);
+	// [GW compat] load time in the log
+	Msg("%s [load %u ms]", _ls_title, ll_dwReference ? phase_timer.GetElapsed_ms() : 0);
 }
 
 void CEngineApp::LoadTitleInt(const char* str1, const char* str2, const char* str3)

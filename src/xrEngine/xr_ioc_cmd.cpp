@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "IGame_Level.h"
 
 #include "x_ray.h"
@@ -796,9 +796,13 @@ void CCC_Register()
 	
 #ifdef IXR_WINDOWS
 	CMD2(CCC_Boolean, "rs_borderless", &g_BorderlessWindow);
-#endif
-	// [GW compat] the options menu toggles fullscreen through rs_fullscreen in every build
+	// [GW compat] the options menu toggles fullscreen through rs_fullscreen. Exclusive fullscreen
+	// (SDL fullscreen mode + a non-windowed DXGI swapchain) shows nothing on some setups: the
+	// window takes focus but the desktop stays on screen. Make it IX's borderless fullscreen.
+	CMD2(CCC_Boolean, "rs_fullscreen", &g_BorderlessWindow);
+#else
 	CMD3(CCC_Mask32, "rs_fullscreen", &psDeviceFlags, rsFullscreen);
+#endif
 
 	//CMD3(CCC_Mask32,		"rs_refresh_60hz",		&psDeviceFlags,		rsRefresh60hz			);
 	CMD3(CCC_Mask32,		"rs_stats",				&psDeviceFlags,		rsStatistic				);
