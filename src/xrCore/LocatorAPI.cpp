@@ -739,8 +739,8 @@ void CLocatorAPI::_initialize(u32 flags, const char* target_folder, const char* 
 	bNoRecurse = true;
 	string4096		buf;
 
-	// Load ignore list
-	ParseIgnoreList();
+	// [GW compat] ignore list is parsed after fsgame.ltx is found: setup_fs_ltx may change
+	// the working folder (game started from bin\), and .xrignore lives next to fsgame.ltx
 
 	// append application path
 	if (m_Flags.is(flScanAppRoot))
@@ -757,6 +757,7 @@ void CLocatorAPI::_initialize(u32 flags, const char* target_folder, const char* 
 	else
 	{
 		IReader* pFSltx = setup_fs_ltx(fs_name);
+		ParseIgnoreList();
 		// append all pathes    
 		string_path		id, root, add, def, capt;
 		const char*			lp_add, *lp_def, *lp_capt;

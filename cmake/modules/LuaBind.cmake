@@ -8,6 +8,7 @@ FetchContent_Declare(
     luabind
     URL https://github.com/ForserX/luabind-latest/archive/refs/heads/master.tar.gz
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=<SOURCE_DIR> -P ${CMAKE_CURRENT_LIST_DIR}/LuaBindGWPatch.cmake
 )
 
 set(LUABIND_TESTAPP OFF CACHE BOOL "" FORCE)

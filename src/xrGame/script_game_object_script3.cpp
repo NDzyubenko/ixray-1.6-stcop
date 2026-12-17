@@ -39,6 +39,19 @@
 
 using namespace luabind;
 
+// [GW compat] see script_game_object_gw_compat.cpp
+luabind::object	gw_best_danger_snapshot		(CScriptGameObject* self);
+bool			gw_is_npc_indoors			(CScriptGameObject* self, float Threshold);
+bool			gw_burer_get_force_anti_aim	(CScriptGameObject* self);
+float			gw_get_luminocity_hemi		(CScriptGameObject* self);
+void			gw_set_money				(CScriptGameObject* self, int Money);
+void			gw_set_outfit_faction		(CScriptGameObject* self, const char* Faction);
+const char*		gw_get_outfit_faction		(CScriptGameObject* self);
+void			gw_set_use_callback			(CScriptGameObject* self, const luabind::object& Func);
+void			gw_set_character_name		(CScriptGameObject* self, const char* Name);
+const char*		gw_rank_as_text				(CScriptGameObject* self);
+bool			gw_is_builded_path_failed	(CScriptGameObject* self);
+
 class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject> &&instance)
 {
 	return std::move(instance)
@@ -435,6 +448,18 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
 		//
 		.def("iterate_feel_touch",			&CScriptGameObject::IterateFeelTouch)
 		.def("get_luminocity", 				&CScriptGameObject::GetLuminocity)
+		// [GW compat]
+		.def("get_luminocity_hemi",			&gw_get_luminocity_hemi)
+		.def("best_danger_snapshot",		&gw_best_danger_snapshot)
+		.def("is_npc_indoors",				&gw_is_npc_indoors)
+		.def("burer_get_force_anti_aim",	&gw_burer_get_force_anti_aim)
+		.def("set_money",					&gw_set_money)
+		.def("set_outfit_faction",			&gw_set_outfit_faction)
+		.def("get_outfit_faction",			&gw_get_outfit_faction)
+		.def("set_use_callback",			&gw_set_use_callback)
+		.def("set_character_name",		&gw_set_character_name)
+		.def("rank_as_text",				&gw_rank_as_text)
+		.def("is_builded_path_failed",	&gw_is_builded_path_failed)
 		.def("bone_visible", 				&CScriptGameObject::IsBoneVisible)
 		.def("set_bone_visible", 			&CScriptGameObject::SetBoneVisible)
 		.def("force_set_position", 			&CScriptGameObject::ForceSetPosition)

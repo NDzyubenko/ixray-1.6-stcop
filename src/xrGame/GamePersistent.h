@@ -110,6 +110,10 @@ public:
 	virtual void		ChangeCursorPosition	(Fvector2 value);
 };
 
+// [GW compat] particles created by scripts before g_pGamePersistent exists (file-scope particles_object())
+extern xr_vector<xr_shared_ptr<CParticlesObject>> g_gw_early_particles;
+void GW_DeferParticles(const xr_shared_ptr<CParticlesObject>& P);
+
 IC CGamePersistent&		GamePersistent()		{ return *((CGamePersistent*) g_pGamePersistent);			}
 
 #endif //GamePersistentH

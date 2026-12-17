@@ -95,6 +95,17 @@ public:
 		return					(tfGetFromBlock(*I,tValueID));
 	}
 
+	// Number of free IDs (not blocks). Used by CoC/Global War scripts to guard spawns.
+	IC		u32					free_id_count	() const
+	{
+		u32 Result = 0;
+		for (u32 j = 0; j < m_tBlockCount; ++j)
+			Result += m_tppBlocks[j].m_tCount;
+		return Result;
+	}
+
+	IC		u32					available_block_count() const { return m_available_count; }
+
 	IC		void				vfFreeID		(VALUE_ID tValueID, TIME_ID tTimeID)
 	{
 		BLOCK_ID				l_tBlockID = tfGetBlockByValue(tValueID);

@@ -144,6 +144,10 @@ void FS_file_list_ex::Sort(u32 flags)
 FS_file_list_ex file_list_open_ex(CLocatorAPI* fs, const char* path, u32 flags, const char* mask)
 {return FS_file_list_ex(path,flags,mask);}
 
+// [GW compat] OpenXRay allows the mask to be omitted
+FS_file_list_ex file_list_open_ex_nomask(CLocatorAPI* fs, const char* path, u32 flags)
+{return FS_file_list_ex(path,flags,nullptr);}
+
 FS_file_list_ex file_list_open_ex2(CLocatorAPI* fs, const char* path, u32 flags, const char* mask, bool, bool)
 {return FS_file_list_ex(path,flags,mask);}
 
@@ -256,6 +260,7 @@ void fs_registrator::script_register(lua_State *L)
 			.def("file_list_open",						&file_list_open_script)
 			.def("file_list_open",						&file_list_open_script_2)
 			.def("file_list_open_ex",					&file_list_open_ex)
+			.def("file_list_open_ex",					&file_list_open_ex_nomask)
 			.def("file_list_open_ex",					&file_list_open_ex2), // Ехидна эдишен
 
 		def("getFS",									getFS)

@@ -166,6 +166,16 @@ void	CKinematics::Load(const char* N, IReader *data, u32 dwFlags)
 			string_path		lod_name;
 			LD->r_string	(lod_name, sizeof(lod_name));
 //.         strconcat		(sizeof(name_load),name_load, short_name, ":lod:", lod_name.c_str());
+            // [GW compat] mods (STCoP) reference LOD models from the base game's archives that
+            // a standalone install lacks: draw without the LOD instead of a fatal error
+            string_path lod_file, lod_path;
+            xr_strconcat(lod_file, lod_name, strext(lod_name) ? "" : ".ogf");
+            if (!FS.exist(lod_path, "$level$", lod_file) && !FS.exist(lod_path, "$game_meshes$", lod_file))
+            {
+                Msg("! LOD model '%s' of '%s' not found, model is drawn without it", lod_name, N);
+                m_lod = nullptr;
+            }
+            else
             m_lod 			= (dxRender_Visual*) ::Render->model_CreateChild(lod_name, nullptr);
 
 			if ( CKinematics* lod_kinematics = smart_cast<CKinematics*>(m_lod) )
@@ -173,7 +183,7 @@ void	CKinematics::Load(const char* N, IReader *data, u32 dwFlags)
 				lod_kinematics->m_is_original_lod = true;
 			}
 
-            VERIFY3(m_lod,"Cant create LOD model for", N);
+            // [GW compat] m_lod may be null now (missing LOD file)
 //.			VERIFY2			(m_lod->Type==MT_HIERRARHY || m_lod->Type==MT_PROGRESSIVE || m_lod->Type==MT_NORMAL,lod_name.c_str());
 /*
 			strconcat		(name_load, short_name, ":lod:1");

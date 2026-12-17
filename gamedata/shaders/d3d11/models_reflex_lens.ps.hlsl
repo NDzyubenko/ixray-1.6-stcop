@@ -65,6 +65,9 @@ float4 sample_reflections(float2 tc, float3x3 TBNw_inv, float3 w_pos, float3 w_n
 	return float4(reflections, current_lum() * smoothstep(0, 0.03, angle_factor) * color.a);
 }
 
+// declared in r1\common.hlsli only; on R4 it is bound through $Globals (unset = 0)
+uniform float4 L_dynamic_props; // per object, xyz=sun,w=hemi
+
 // calc_model_lq_lighting of r1_static.hlsli, which this shader doesn't include
 float3 dirt_lighting(float3 normal)
 {

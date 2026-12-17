@@ -4,6 +4,7 @@
 #include "../../WeaponMagazined.h"
 #include "../../WeaponMagazinedWGrenade.h"
 #include "../../WeaponPistol.h"
+#include "../../Bolt.h"
 
 using namespace luabind;
 
@@ -43,6 +44,7 @@ void CWeapon::script_register(lua_State* L)
 	MakeAliasLambda("CWeaponFN2000");
 	MakeAliasLambda("CWeaponCustomPistol");
 	MakeAliasLambda("CWeaponSVU");
+	MakeAliasLambda("CWeaponSSRS"); // [GW compat] GW's WP_SSRS is a plain magazined weapon class in its engine
 
 	weapon_class = luabind::get_globals(L)["CWeaponMagazinedWGrenade"];
 
@@ -56,4 +58,11 @@ void CWeapon::script_register(lua_State* L)
 	MakeAliasLambda("CWeaponFORT");
 	MakeAliasLambda("CWeaponUSP45");
 	MakeAliasLambda("CWeaponWalther");
+
+	// [GW compat] GW registers bolts as a script class (S_BOLT / obj_bolt_s)
+	module(L)
+	[
+		class_<CBolt, CGameObject>("CBolt")
+			.def(constructor<>())
+	];
 }

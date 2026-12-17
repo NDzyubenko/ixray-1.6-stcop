@@ -93,6 +93,7 @@ CLevelGraph::CLevelGraph()
 #endif
 
 	m_reader = FS.r_open(file_name);
+	R_ASSERT3(m_reader, "Can't open AI-map", file_name);
 
 	// m_header & data
 	m_header = (CHeader*)m_reader->pointer();

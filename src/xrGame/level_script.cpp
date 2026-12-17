@@ -526,6 +526,114 @@ CMapManager* get_map_manager()
 	return &Level().MapManager();
 }
 
+// [GW compat] Global War / OpenXRay fork map spot API
+static xr_map<u16, shared_str> g_gw_object_spot; // last spot set via map_set_object_spot
+
+void map_set_object_spot(u16 id, const char* spot_type, const char* text)
+{
+	CMapManager& Mgr = Level().MapManager();
+
+	auto It = g_gw_object_spot.find(id);
+	if (It != g_gw_object_spot.end() && xr_strcmp(It->second, spot_type) != 0)
+	{
+		if (Mgr.HasMapLocation(It->second.c_str(), id))
+			Mgr.RemoveMapLocation(It->second.c_str(), id);
+	}
+
+	CMapLocation* ml = Mgr.GetMapLocation(spot_type, id);
+	if (!ml)
+	{
+		ml = Mgr.AddMapLocation(spot_type, id);
+		ml->SetSerializable(true);
+	}
+
+	if (text && xr_strlen(text))
+		ml->SetHint(text);
+
+	g_gw_object_spot[id] = spot_type;
+}
+
+void map_change_spot_texture(u16 id, const char* spot_type, const char* texture)
+{
+	CMapLocation* ml = Level().MapManager().GetMapLocation(spot_type, id);
+	if (!ml || !texture || !xr_strlen(texture))
+		return;
+
+	// GW passes paths relative to textures\ui (it strips "ui\" from its icon names)
+	string_path Path;
+	xr_strconcat(Path, texture, ".dds");
+	string_path UiTexture;
+	xr_strconcat(UiTexture, "ui\\", texture);
+	string_path UiPath;
+	xr_strconcat(UiPath, UiTexture, ".dds");
+	const char* Name = texture;
+	if (!FS.exist("$game_textures$", Path) && FS.exist("$game_textures$", UiPath))
+		Name = UiTexture;
+
+	// A plain texture file (not an atlas entry) keeps the spot's previous rect: GW does not always
+	// reset it (rerender_smart_icons), so use the whole file
+	Frect FullRect = {};
+	string_path DdsPath;
+	xr_strconcat(DdsPath, Name, ".dds");
+	if (IReader* R = FS.r_open("$game_textures$", DdsPath))
+	{
+		if (R->length() >= 20 && R->r_u32() == 0x20534444) // "DDS "
+		{
+			R->seek(12);
+			const u32 H = R->r_u32();
+			const u32 W = R->r_u32();
+			FullRect.set(0.0f, 0.0f, float(W), float(H));
+		}
+		FS.r_close(R);
+	}
+
+	ml->ForEachSpot([Name, &FullRect](CMapSpot* Spot)
+	{
+		// fatal=false makes CUITextureMaster check the name without ".dds" and fall back to
+		// ed_not_existing_texture (the dark squares); the file existence was already checked above
+		const bool InXml = Spot->InitTexture(Name, true);
+		if (!InXml && FullRect.width() > 0.0f)
+			Spot->SetTextureRect(FullRect);
+	});
+}
+
+void map_change_spot_texture_rect(u16 id, const char* spot_type, Frect* rect)
+{
+	CMapLocation* ml = Level().MapManager().GetMapLocation(spot_type, id);
+	if (!ml || !rect)
+		return;
+
+	const Frect R = *rect;
+	ml->ForEachSpot([&R](CMapSpot* Spot) { Spot->SetTextureRect(R); });
+}
+
+void map_change_spot_size(u16 id, const char* spot_type, float width, float height)
+{
+	CMapLocation* ml = Level().MapManager().GetMapLocation(spot_type, id);
+	if (!ml)
+		return;
+
+	const Fvector2 Size = { width, height };
+	ml->ForEachSpot([&Size](CMapSpot* Spot)
+	{
+		Spot->SetStretchTexture(true);
+		Spot->SetWndSize(Size);
+		Spot->m_originSize = Size;
+	});
+}
+
+// [GW compat] GetARGB() returns a signed int in Lua (alpha 255 makes it negative): converting a
+// negative number straight to u32 is undefined and gave black spots, so take it as a double
+void map_change_spot_color(u16 id, const char* spot_type, double color_value)
+{
+	const u32 color = u32(s64(color_value));
+	CMapLocation* ml = Level().MapManager().GetMapLocation(spot_type, id);
+	if (!ml)
+		return;
+
+	ml->ForEachSpot([color](CMapSpot* Spot) { Spot->SetTextureColor(color); });
+}
+
 bool patrol_path_exists(const char* patrol_path)
 {
 	return		(!!ai().patrol_paths().path(patrol_path,true));
@@ -616,6 +724,11 @@ bool is_level_present()
 
 void add_call(const luabind::functor<bool> &condition,const luabind::functor<void> &action)
 {
+	if (!g_pGameLevel) // [GW compat] scripts may call this at file scope before a level exists
+	{
+		Msg("! level.add_call called without a level, ignored");
+		return;
+	}
 	luabind::functor<bool>		_condition = condition;
 	luabind::functor<void>		_action = action;
 	CPHScriptCondition	* c=new CPHScriptCondition(_condition);
@@ -967,6 +1080,22 @@ void g_set_community_relation( const char* comm_from, const char* comm_to, int v
 	RELATION_REGISTRY().SetCommunityRelation( community_from.index(), community_to.index(), value );
 }
 
+// [GW compat]
+int g_community_default_relation(const char* comm_from, const char* comm_to)
+{
+	const s32 From = CHARACTER_COMMUNITY::IdToIndex(shared_str(comm_from), -1, true);
+	const s32 To = CHARACTER_COMMUNITY::IdToIndex(shared_str(comm_to), -1, true);
+	if (From < 0 || To < 0)
+		return 0;
+
+	return CHARACTER_COMMUNITY::default_relation(From, To);
+}
+
+void g_reset_relations_to_default()
+{
+	CHARACTER_COMMUNITY::reset_relations();
+}
+
 int g_get_general_goodwill_between ( u16 from, u16 to)
 {
 	s32 presonal_goodwill		= RELATION_REGISTRY().GetGoodwill(from, to); VERIFY(presonal_goodwill != -type_max(s32));
@@ -1031,6 +1160,26 @@ const char* tutorial_name()
 const char* translate_string(const char* str)
 {
 	return *g_pStringTable->ParseStringFromScript(str);
+}
+
+// [GW compat]
+const char* apply_string_tokens(const char* str)
+{
+	if (!str)
+		return "";
+	return *CStringTable::ApplyStringTokens(str);
+}
+
+// [GW compat]
+// [GW compat]
+void replace_translate_string(const char* id, const char* text)
+{
+	CStringTable::ReplaceString(id, text);
+}
+
+void register_string_token(const char* key, const char* value)
+{
+	CStringTable::RegisterStringToken(key, value);
 }
 
 const char* current_language()
@@ -2036,6 +2185,11 @@ void CLevel::script_register(lua_State *L)
 		def("map_remove_object_spot",			map_remove_object_spot),
 		def("map_has_object_spot",				map_has_object_spot),
 		def("map_change_spot_hint",				map_change_spot_hint),
+		def("map_set_object_spot",				map_set_object_spot),
+		def("map_change_spot_texture",			map_change_spot_texture),
+		def("map_change_spot_texture_rect",		map_change_spot_texture_rect),
+		def("map_change_spot_size",				map_change_spot_size),
+		def("map_change_spot_color",			map_change_spot_color),
 		def("map_manager",						get_map_manager),
 
 		def("start_stop_menu", start_stop_menu),
@@ -2225,6 +2379,8 @@ void CLevel::script_register(lua_State *L)
 		
 		def("community_relation",				&g_get_community_relation),
 		def("set_community_relation",			&g_set_community_relation),
+		def("community_default_relation",		&g_community_default_relation),
+		def("reset_relations_to_default",		&g_reset_relations_to_default),
 		def("get_general_goodwill_between",		&g_get_general_goodwill_between)
 	];
 	
@@ -2296,6 +2452,9 @@ void CLevel::script_register(lua_State *L)
 			def("has_active_tutorial",	&has_active_tutotial),
 			def("active_tutorial_name", &tutorial_name),
 			def("translate_string",		&translate_string),
+		def("apply_string_tokens",	&apply_string_tokens),
+		def("register_string_token",	&register_string_token),
+	def("replace_translate_string",	&replace_translate_string),
 			def("current_language",		&current_language),
 			def("reload_language", &ReloadLanguage),
 			def("world2ui", &World2Ui),

@@ -468,6 +468,17 @@ CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, c
 	return (0);
 }
 
+// [GW compat] Global War / OpenXRay-CoC API: free object ID accounting
+u32 alife_get_available_count(const CALifeSimulator* self)
+{
+	return const_cast<CALifeSimulator*>(self)->server().GetFreeIDCount();
+}
+
+bool alife_has_enough_ids(const CALifeSimulator* self, u32 count)
+{
+	return alife_get_available_count(self) > count;
+}
+
 xr_vector<u16>& get_children(const CALifeSimulator* self, CSE_Abstract* object)
 {
 	VERIFY(self);
@@ -508,6 +519,13 @@ void set_marshalized_data(lua_State* L)
 	buf.resize(len);
 	std::memcpy(buf.data(), data, len);
 }
+
+// [GW compat] see script_game_object_gw_compat.cpp
+const char* gw_get_path_separator();
+const char* gw_get_platform();
+bool gw_is_enough_address_space_available();
+void gw_reload_faction_editor_config();
+bool gw_is_move_state(const char* StateName);
 
 #pragma optimize("s",on)
 void CALifeSimulator::script_register			(lua_State *L)
@@ -557,14 +575,22 @@ void CALifeSimulator::script_register			(lua_State *L)
 			.def("register", &reprocess_spawn)
 			.def("set_objects_per_update", &set_objects_per_update)
 			.def("set_process_time", &CALifeSimulator::set_process_time)
-			.def("get_children", &get_children, return_stl_iterator),
+			.def("get_children", &get_children, return_stl_iterator)
+			.def("has_enough_ids", &alife_has_enough_ids)
+			.def("get_available_count", &alife_get_available_count),
 
         def("alife", &alife),
         def("set_start_position_from_smart", &set_start_position_from_smart),
         def("set_start_position", &set_start_position),
         def("set_start_game_vertex_id", &set_start_game_vertex_id),
         def("get_marshalized_data", &get_marshalized_data, raw<1>()),
-        def("set_marshalized_data", &set_marshalized_data, raw<1>())
+        def("set_marshalized_data", &set_marshalized_data, raw<1>()),
+        // [GW compat]
+        def("get_path_separator", &gw_get_path_separator),
+        def("get_platform", &gw_get_platform),
+        def("is_enough_address_space_available", &gw_is_enough_address_space_available),
+        def("reload_faction_editor_config", &gw_reload_faction_editor_config),
+        def("IsMoveState", &gw_is_move_state)
 	];
 	
 	module(L, "alife_const")[

@@ -886,7 +886,8 @@ void CUIPdaWnd::DrawHint()
 	}
 	else if (PdaSectionId::Equals(m_sActiveSection, PdaSectionId::Map))
 	{
-		pUIMapWnd->DrawHint();
+		if (pUIMapWnd) // [GW compat] null when the map tab failed to build
+			pUIMapWnd->DrawHint();
 	}
 	else if (PdaSectionId::Equals(m_sActiveSection, PdaSectionId::FractionWar))
 	{

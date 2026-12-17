@@ -134,6 +134,21 @@ void registerLuaCommand(CConsole* c, const char* command_name, luabind::functor<
 	c->AddCommand(Stored->second.get());
 }
 
+// [GW compat] let scripts declare plain numeric cvars (saved to user.ltx like engine ones)
+int register_console_integer(CConsole*, const char* name, int def, int min, int max)
+{
+	if (!name || !*name)
+		return 0;
+	return CCC_Integer::FastCommand(xr_strdup(name), def, min, max);
+}
+
+float register_console_float(CConsole*, const char* name, float def, float min, float max)
+{
+	if (!name || !*name)
+		return 0.f;
+	return CCC_Float::FastCommand(xr_strdup(name), def, min, max);
+}
+
 #pragma optimize("s",on)
 void console_registrator::script_register(lua_State *L)
 {
@@ -148,6 +163,8 @@ void console_registrator::script_register(lua_State *L)
 			.def("hide",					&CConsole::Hide)
 
 			.def("register_lua_command",	&registerLuaCommand)
+			.def("register_integer",		&register_console_integer)
+			.def("register_float",			&register_console_float)
 
 			.def("get_string",				&CConsole::GetString)
 			.def("get_integer",				&get_console_integer)

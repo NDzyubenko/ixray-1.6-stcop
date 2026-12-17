@@ -79,6 +79,7 @@ public:
 	CUIListBox*			InitListBox(const char* path, CUIWindow* parent);
 	CUIProgressBar*		InitProgressBar(const char* path, CUIWindow* parent);
 	CUIArrow*			InitArrow(const char* path, CUIWindow* parent);
+	CUIXml&				GetXml() { return m_xml; } // [GW compat]
 protected:
 	CUIXml	m_xml;
 public:

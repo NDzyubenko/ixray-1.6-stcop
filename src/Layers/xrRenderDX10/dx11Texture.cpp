@@ -368,6 +368,23 @@ _DDS_2D:
 
 		hr = CreateTextureEx(RDevice, scratchImage.GetImages() + mip_lod, scratchImage.GetImageCount() - mip_lod, imageInfo,
 			usage, bindFlags, cpuAccessFlags, miscFlags, CREATETEX_FLAGS::CREATETEX_DEFAULT, &pTexture2D);
+
+		// [GW compat] D3D11 refuses block-compressed textures whose size isn't a multiple
+		// of 4 (e.g. GW's 839x421 BC2 loading screens): decompress them and retry
+		if ((FAILED(hr) || pTexture2D == nullptr) && IsCompressed(imageInfo.format))
+		{
+			const DXGI_FORMAT Plain = IsSRGB(imageInfo.format) ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
+			ScratchImage Decompressed;
+			if (SUCCEEDED(Decompress(scratchImage.GetImages() + mip_lod, scratchImage.GetImageCount() - mip_lod, imageInfo, Plain, Decompressed)))
+			{
+				imageInfo = Decompressed.GetMetadata();
+				hr = CreateTextureEx(RDevice, Decompressed.GetImages(), Decompressed.GetImageCount(), imageInfo,
+					usage, bindFlags, cpuAccessFlags, miscFlags, CREATETEX_FLAGS::CREATETEX_DEFAULT, &pTexture2D);
+				if (SUCCEEDED(hr) && pTexture2D)
+					Msg("~ [GW compat] texture '%s' %ux%u is block-compressed with an unaligned size, loaded uncompressed", fname, (u32)imageInfo.width, (u32)imageInfo.height);
+			}
+		}
+
 		FS.r_close(reader);
 		scratchImage.Release();
 

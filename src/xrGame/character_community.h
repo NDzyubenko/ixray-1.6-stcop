@@ -49,6 +49,9 @@ public:
 	s32			relation			(s32 to);
 	
 	static void					set_relation		(s32 from, s32 to, s32 goodwill);
+	// [GW compat] relation as written in game_relations.ltx, and reset of runtime table to it
+	static s32					default_relation	(s32 from, s32 to);
+	static void					reset_relations		();
 
 	static float				sympathy			(s32);
 	

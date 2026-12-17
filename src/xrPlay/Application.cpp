@@ -253,6 +253,14 @@ void CApplication::ConfigureRenderer()
 		xr_delete(pTmp);
 		// � ����� ������ ���� �������� ������� CCC_R2
 		Console->Execute((std::string("renderer ") + Console->GetToken("renderer")).c_str());
+
+		// [GW compat] a launch without -r2/-r4 and no usable "renderer" line in user.ltx
+		// (first start, or a value written by another engine) used to fall back to R1
+		if (!psDeviceFlags.test(rsR2) && !psDeviceFlags.test(rsR4))
+		{
+			Msg("~ [GW compat] no renderer selected, using renderer_r4");
+			Console->Execute("renderer renderer_r4");
+		}
 	}
 }
 

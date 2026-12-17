@@ -784,8 +784,8 @@ void CKinematicsAnimated::LoadOmf(const char* path, const char* name)
 	{
 		if (!FS.exist(fn, _game_meshes_, path))
 		{
-#ifdef _EDITOR
-			Msg("!Can't find motion file '%s'.", path);
+#if defined(_EDITOR) || 1 // [GW compat] GW models reference omf files it doesn't ship
+			Msg("! Can't find motion file '%s' (model [%s]).", path, name);
 			return;
 #else
 			Debug.fatal(DEBUG_INFO, "Can't find motion file '%s'.", path);

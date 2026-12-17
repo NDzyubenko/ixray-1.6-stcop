@@ -797,9 +797,8 @@ void CCC_Register()
 #ifdef IXR_WINDOWS
 	CMD2(CCC_Boolean, "rs_borderless", &g_BorderlessWindow);
 #endif
-#ifdef MASTER_GOLD
+	// [GW compat] the options menu toggles fullscreen through rs_fullscreen in every build
 	CMD3(CCC_Mask32, "rs_fullscreen", &psDeviceFlags, rsFullscreen);
-#endif // MASTER_GOLD
 
 	//CMD3(CCC_Mask32,		"rs_refresh_60hz",		&psDeviceFlags,		rsRefresh60hz			);
 	CMD3(CCC_Mask32,		"rs_stats",				&psDeviceFlags,		rsStatistic				);

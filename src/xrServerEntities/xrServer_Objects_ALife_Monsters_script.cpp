@@ -44,6 +44,18 @@ const char* icon_name_script(CSE_ALifeTraderAbstract* ta)
 	return *ta->m_icon_name;
 }
 
+// [GW compat] se_obj:set_community(name)
+void set_community_script(CSE_ALifeTraderAbstract* ta, const char* name)
+{
+	const int Index = CHARACTER_COMMUNITY::IdToIndex(name ? name : "", -1, true);
+	if (Index < 0)
+	{
+		Msg("! [GW compat] set_community: unknown community [%s]", name ? name : "<null>");
+		return;
+	}
+	ta->m_community_index = Index;
+}
+
 void set_character_name_script(CSE_ALifeTraderAbstract* ta, const char* str) {
 	ta->m_character_name_raw = str;
 	ta->m_character_name = TranslateName(ta->m_character_name_raw.c_str());
@@ -74,6 +86,7 @@ void CSE_ALifeTraderAbstract::script_register(lua_State *L)
 			.def("set_profile_name", &profile_name_set_script)
 			.def("character_name", &character_name_script)
 			.def("set_character_name", &set_character_name_script)
+			.def("set_community",	&set_community_script)
 			.def("character_name_str", &character_name_str_script)
 			.def("rank",			&CSE_ALifeTraderAbstract::Rank)
 			.def("set_rank",		&CSE_ALifeTraderAbstract::SetRank)

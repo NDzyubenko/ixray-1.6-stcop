@@ -530,6 +530,10 @@ void CUIMapWnd::MapLocationRelcase(CMapLocation* ml)
 
 void CUIMapWnd::DrawHint()
 {
+	// [GW compat] the hint is not created until Init has run
+	if (!m_map_location_hint)
+		return;
+
 	CUIWindow* Owner = m_map_location_hint->GetOwner();
 	if (!Owner)
 	{

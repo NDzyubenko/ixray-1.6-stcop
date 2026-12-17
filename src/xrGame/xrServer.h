@@ -176,6 +176,10 @@ public:
 	{
 		return				(m_tID_Generator.vfFreeID(ID, time));
 	}
+	IC u32					GetFreeIDCount			() const
+	{
+		return				(m_tID_Generator.free_id_count());
+	}
 
 	void					Perform_connect_spawn	(CSE_Abstract* E, xrClientData* to, NET_Packet& P);
 	void					Perform_transfer		(NET_Packet &PR, NET_Packet &PT, CSE_Abstract* what, CSE_Abstract* from, CSE_Abstract* to);

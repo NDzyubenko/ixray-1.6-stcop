@@ -25,6 +25,8 @@
 #include "../../xrUI/Widgets/UIStackPanel.h"
 #include "../../xrUI/Widgets/UIArrow.h"
 #include "../../xrUI/Widgets/UIGamepadLegend.h"
+#include "ui/UIHelperGame.h"
+#include "ui/UIScriptSectionList.h"
 
 using namespace luabind;
 
@@ -206,6 +208,15 @@ CUIListBox*	CScriptXmlInit::InitListBox(const char* path, CUIWindow* parent)
 	return pWnd;
 }
 
+// [GW compat] OpenXRay-CoC style section drag-drop list
+CUIScriptSectionList* CScriptXmlInit_InitDragDropListEx(CScriptXmlInit* self, const char* path, CUIWindow* parent)
+{
+	CUIScriptSectionList* pWnd = new CUIScriptSectionList();
+	CUIXmlInitGame::InitDragDropListEx(self->GetXml(), path, 0, pWnd);
+	_attach_child(pWnd, parent);
+	return pWnd;
+}
+
 CUICheckButton* CScriptXmlInit::InitCheck(const char* path, CUIWindow* parent)
 {
 	CUICheckButton* pWnd = new CUICheckButton();
@@ -377,6 +388,7 @@ void CScriptXmlInit::script_register(lua_State *L){
 		.def("InitFrameLine",			&CScriptXmlInit::InitFrameLine)
 		.def("InitLabel",				&CScriptXmlInit::InitFrameLine)
 		.def("InitEditBox",				&CScriptXmlInit::InitEditBox)
+		.def("InitMultiLineEdit",		&CScriptXmlInit::InitEditBox) // [GW compat] single-line fallback
 		.def("InitStatic",				&CScriptXmlInit::InitStatic)
 		.def("InitStackPanel",			&CScriptXmlInit::InitStackPanel)
 		.def("InitGamepadLegend",		&CScriptXmlInit::InitGamepadLegend)
@@ -403,6 +415,32 @@ void CScriptXmlInit::script_register(lua_State *L){
 		.def("InitList",				&CScriptXmlInit::InitListWnd)
 		.def("InitProgressBar",			&CScriptXmlInit::InitProgressBar)
 		.def("InitArrow",				&CScriptXmlInit::InitArrow)
+		.def("InitDragDropListEx",		&CScriptXmlInit_InitDragDropListEx),
+
+		// [GW compat]
+		class_<CUISectionCellItem>("CUIDragDropItem")
+			.def_readwrite("prop",			&CUISectionCellItem::prop)
+			.def("section",					&CUISectionCellItem::SectionScript),
+
+		class_<CUIScriptSectionList, CUIWindow>("CUIDragDropListEx")
+			.def("AddItem",					&CUIScriptSectionList::AddSection)
+			.def("AddItems",				&CUIScriptSectionList::AddSections)
+			.def("AddWeaponAttachments",	&CUIScriptSectionList::AddWeaponAttachments)
+			.def("RemoveItem",				&CUIScriptSectionList::RemoveSection)
+			.def("ClearList",				&CUIScriptSectionList::ClearList)
+			.def("ItemCount",				&CUIScriptSectionList::SectionCount)
+			.def("GetItems",				&CUIScriptSectionList::GetSections)
+			.def("GetItems",				&CUIScriptSectionList::GetSectionsFiltered)
+			.def("GetItemsAttchName",		&CUIScriptSectionList::GetSections)
+			.def("GetItem",					&CUIScriptSectionList::GetCellBySection)
+			.def("GetItemByIndex",			&CUIScriptSectionList::GetSectionByIndex)
+			.def("GetSelectedItem",			&CUIScriptSectionList::GetSelectedSection)
+			.def("SelectOne",				&CUIScriptSectionList::SelectOne)
+			.def("SelectMultiple",			&CUIScriptSectionList::SelectMultiple)
+			.def("ResetAllSelected",		&CUIScriptSectionList::ResetAllSelected)
+			.def("SetDraggingEnabled",		&CUIScriptSectionList::SetDraggingEnabled)
+			.def("AddItemSelectedCallback",	&CUIScriptSectionList::AddItemSelectedCallback)
+			.def("AddItemDbClickCallback",	&CUIScriptSectionList::AddItemDbClickCallback)
 	];
 
 }

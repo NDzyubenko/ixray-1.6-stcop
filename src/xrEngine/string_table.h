@@ -40,6 +40,12 @@ public:
 			void				ReloadLanguage(const char* lang);
 			STRING_VALUE		ParseStringFromScript	(STRING_ID input);
 	STRING_VALUE FormatObjectHint(const STRING_ID& Text) const;
+	// [GW compat] game.register_string_token / game.apply_string_tokens:
+	// @key@ is replaced with a script-registered value, $$ACTION_xxx$$ with key bindings
+	static	void				RegisterStringToken		(const char* Key, const char* Value);
+	static	void				ReplaceString			(const char* Id, const char* Text);
+	static	STRING_VALUE		ApplyUserTokens			(const STRING_VALUE& Text);
+	static	STRING_VALUE		ApplyStringTokens		(const char* Text) { return ApplyUserTokens(ParseLine(Text)); }
 private:
 			void				Init					();
 			void				Load					(const char* xml_file);

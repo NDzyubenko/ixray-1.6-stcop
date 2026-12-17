@@ -295,9 +295,10 @@ void CEngineApp::Level_Append(const char* folder)
 	xr_strconcat(N2, folder, "level.ltx");
 	xr_strconcat(N3, folder, "level.geom");
 	xr_strconcat(N4, folder, "level.cform");
+	// [GW compat] level.ltx only carries the PDA map setup: GW's fake_start has none
+	(void)N2;
 	if (
 		FS.exist(_game_levels_, N1) &&
-		FS.exist(_game_levels_, N2) &&
 		FS.exist(_game_levels_, N3) &&
 		FS.exist(_game_levels_, N4)
 		)
@@ -427,6 +428,9 @@ int CEngineApp::Level_ID(const char* name, const char* ver, bool bSet)
 			break;
 		}
 	}
+
+	if (result == -1)
+		Msg("! Level_ID: level [%s] not found among %u scanned level folders", name, (u32)Levels.size());
 
 	if (bSet && result != -1)
 		Level_Set(result);

@@ -2639,10 +2639,51 @@ public:
 	void Save(IWriter*) override {}
 };
 
+// [GW compat] cvars read by Global War scripts (its OpenXRay fork had them in engine).
+// IX-Ray has no engine behaviour behind them; they only keep script-side settings alive.
+static void RegisterGlobalWarCompatCommands()
+{
+	struct IntCVar { const char* Name; int Def, Min, Max; };
+	static const IntCVar Ints[] =
+	{
+		// script-side AI caches (ui_mm_opt_optimizations defaults)
+		{ "npc_perf_danger_eval_ttl_ms",                  150,   10, 30000 },
+		{ "npc_perf_evaluator_abuse_ttl_ms",              120,   10, 30000 },
+		{ "npc_perf_evaluator_combat_enemy_cache_ttl_ms", 120,   10, 30000 },
+		{ "npc_perf_gather_items_eval_ttl_ms",             80,   10, 30000 },
+		{ "npc_perf_planner_update_min_interval_far_ms",   50,   10, 10000 },
+		{ "npc_perf_planner_update_min_interval_ms",       35,   10, 10000 },
+		{ "npc_perf_script_combat_ttl_ms",                100,   10, 30000 },
+		{ "npc_perf_script_danger_eval_ttl_ms",           150,   10, 30000 },
+		{ "npc_perf_sim_brain_actor_update_interval",   10000, 1000, 120000 },
+		{ "npc_perf_state_mgr_animstate_ttl_ms",          120,   10, 30000 },
+		{ "npc_perf_state_mgr_end_ttl_ms",                120,   10, 30000 },
+		{ "npc_perf_state_mgr_idle_combat_ttl_ms",         80,   10, 30000 },
+		{ "npc_perf_state_mgr_movement_ttl_ms",            80,   10, 30000 },
+		// gameplay toggles read by scripts
+		{ "g_outfit_faction",            1, 0, 1 },
+		{ "g_enhancend_anims",           0, 0, 1 },
+		{ "g_inv_cell_size",            41, 20, 100 },
+		{ "wpn_quick_unload_gl",         1, 0, 1 },
+		{ "wpn_quick_unload_new",        1, 0, 1 },
+		{ "wpn_quick_unload_scopes",     1, 0, 1 },
+		{ "wpn_quick_unload_silencers",  1, 0, 1 },
+		{ "wpn_quick_unload_upgraded",   1, 0, 1 },
+	};
+
+	for (const IntCVar& Var : Ints)
+		CCC_Integer::FastCommand(Var.Name, Var.Def, Var.Min, Var.Max);
+
+	CCC_Float::FastCommand("ui_text_scale", 1.f, 0.5f, 2.f);
+	// dxr_scopes restarts sound if this is < 1000; IX-Ray manages sound targets itself
+	CCC_Float::FastCommand("snd_targets", 1024.f, 4.f, 4096.f);
+}
+
 void CCC_RegisterCommands()
 {
 	// options
 	g_OptConCom.Init();
+	RegisterGlobalWarCompatCommands();
 	CMD4(CCC_Integer, "particles_workers_count", &(int&)particles_workers_count, 1, 64);
 
 	CMD1(CCC_ChangeLanguage, "language");

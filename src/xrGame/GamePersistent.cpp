@@ -131,6 +131,13 @@ CGamePersistent::CGamePersistent(void)
 	{
 		ixr_framework();
 	}
+
+	// [GW compat] Lua-side replacements for GW engine globals (sections_registry etc.)
+	luabind::functor<void> gw_compat_init;
+	if (ai().script_engine().functor("gw_ixray_compat.init", gw_compat_init))
+	{
+		gw_compat_init();
+	}
 }
 
 CGamePersistent::~CGamePersistent(void)
@@ -462,8 +469,25 @@ void CGamePersistent::WeathersUpdate()
 	}
 }
 
+xr_vector<xr_shared_ptr<CParticlesObject>> g_gw_early_particles;
+
+void GW_DeferParticles(const xr_shared_ptr<CParticlesObject>& P)
+{
+	if (g_pGamePersistent)
+		GamePersistent().ps_active_deffer.push_back(P);
+	else
+		g_gw_early_particles.push_back(P);
+}
+
 void CGamePersistent::UpdatePlayDestroyParticles()
 {
+	if (!g_gw_early_particles.empty())
+	{
+		for (auto& P : g_gw_early_particles)
+			ps_active_deffer.push_back(P);
+		g_gw_early_particles.clear();
+	}
+
 	// Play req particle systems
 	for (xr_shared_ptr<CParticlesObject>& Part : ps_needtoplay)
 		Part->Play(false);

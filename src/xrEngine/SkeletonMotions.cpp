@@ -86,12 +86,12 @@ bool motions_value::load(const char* N, IReader* data, vecBones* bones)
 	bool bRes = true;
 	// Load definitions
 	U16Vec rm_bones(bones->size(),BI_NONE);
+	u16 part_bone_cnt = 0; // [GW compat] needed below to read only the tracks the file has
 	IReader* MP = data->open_chunk(OGF_S_SMPARAMS);
 
 	if (MP)
 	{
 		u16 vers = MP->r_u16();
-		u16 part_bone_cnt = 0;
 		string128 buf;
 		R_ASSERT3(vers<=xrOGF_SMParamsVersion, "Invalid OGF/OMF version:", N);
 
@@ -215,14 +215,42 @@ bool motions_value::load(const char* N, IReader* data, vecBones* bones)
         VERIFY3				(I->second==m_idx,"Invalid motion index:",mname);
 #endif
 		u32 dwLen = MS->r_u32();
-		for (u32 i = 0; i < bones->size(); i++)
+
+		// [GW compat] GW's omf files can be authored for a skeleton with fewer bones than the
+		// model (weapon models got extra bones later). The file stores one track per bone of
+		// its own partitions: read exactly those, and keep the other model bones in bind pose.
+		const u32 TrackCount = part_bone_cnt ? std::min<u32>(part_bone_cnt, (u32)bones->size()) : (u32)bones->size();
+		if (TrackCount < bones->size())
+		{
+			if (m_idx == 0)
+				Msg("~ Motion file '%s' animates %u of %u model bones, the rest stay in bind pose", N, TrackCount, (u32)bones->size());
+
+			for (u16 b = 0; b < (u16)bones->size(); ++b)
+			{
+				bool Animated = false;
+				for (u32 t = 0; t < TrackCount && !Animated; ++t)
+					Animated = rm_bones[t] == b;
+				if (Animated)
+					continue;
+
+				const Fmatrix& Bind = bones->at(b)->bind_transform;
+				Fquaternion Q;
+				Q.set(Bind);
+				CKeyQR32 Key = { Q.x, Q.y, Q.z, Q.w };
+
+				CMotion& Still = m_motions[bones->at(b)->name][m_idx];
+				Still.set_count(dwLen ? dwLen : 1);
+				Still.set_flags(flRKeyAbsent | flTKeyFFT_Bit);
+				Still._keysR32.create(crc32(&Key, sizeof(Key)), 1, &Key);
+				Still._initT.set(Bind.c);
+			}
+		}
+
+		for (u32 i = 0; i < TrackCount; i++)
 		{
 			u16 bone_id = rm_bones[i];
-			if (bone_id >= bones->size())
-			{
-				Debug.fatal(DEBUG_INFO, "Motion file '%s': no valid model bone mapping for motion bone index %u (model has %zu bones).", N, i, bones->size());
-			}
-			CMotion& M = m_motions[bones->at(bone_id)->name][m_idx];
+			CMotion Unmapped;
+			CMotion& M = bone_id < bones->size() ? m_motions[bones->at(bone_id)->name][m_idx] : Unmapped;
 			M.set_count(dwLen);
 			M.set_flags(MS->r_u8());
 

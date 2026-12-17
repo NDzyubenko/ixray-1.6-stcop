@@ -207,8 +207,13 @@ void CStringTable::Load	(const char* xml_file_full)
 		if(m_bWriteErrorsToLog && string_text)
 			Msg("[string table] '%s' no translation in '%s'", string_name, pData->m_sLanguage.c_str() );
 		
-		VERIFY3						(string_text, "string table entry does not have a text", string_name);
-		
+		// [GW compat] mods ship entries without <text>; OpenXRay just warned, don't crash in ParseLine
+		if (!string_text)
+		{
+			Msg("! [%s] string table entry [%s] doesn't have a translation (no 'text' tag)", xml_file_full, string_name ? string_name : "<null>");
+			continue;
+		}
+
 		STRING_VALUE str_val		= ParseLine(string_text, false, &pData->m_string_key_binding, string_name);
 		
 		pData->m_StringTable[string_name] = str_val;
@@ -372,6 +377,8 @@ xr_string CStringTable::LangName()
 STRING_VALUE CStringTable::ParseLine(const char* str, bool ShortKeyNames, STRING_TABLE_MAP* BindingTemplates, const char* Key)
 {
 	constexpr char ActionPrefix[] = "$$ACTION_";
+	if (!str) // [GW compat]
+		return "";
 	if (!strstr(str, ActionPrefix))
 	{
 		return str;
@@ -414,9 +421,48 @@ STRING_VALUE CStringTable::ParseLine(const char* str, bool ShortKeyNames, STRING
 	return Result.c_str();
 }
 
+// [GW compat] script string tokens (@key@)
+static xr_map<xr_string, xr_string> g_gw_string_tokens;
+
+// [GW compat] game.replace_translate_string(id, text)
+void CStringTable::ReplaceString(const char* Id, const char* Text)
+{
+	if (!pData || !Id || !*Id)
+		return;
+	pData->m_StringTable[Id] = ParseLine(Text ? Text : "");
+}
+
+void CStringTable::RegisterStringToken(const char* Key, const char* Value)
+{
+	if (!Key || !*Key)
+		return;
+	g_gw_string_tokens[Key] = Value ? Value : "";
+}
+
+STRING_VALUE CStringTable::ApplyUserTokens(const STRING_VALUE& Text)
+{
+	if (g_gw_string_tokens.empty() || !Text.c_str() || !strchr(Text.c_str(), '@'))
+		return Text;
+
+	xr_string Result = Text.c_str();
+	bool Changed = false;
+	for (const auto& [Key, Value] : g_gw_string_tokens)
+	{
+		const xr_string Token = "@" + Key + "@";
+		size_t Pos = 0;
+		while ((Pos = Result.find(Token, Pos)) != xr_string::npos)
+		{
+			Result.replace(Pos, Token.size(), Value);
+			Pos += Value.size();
+			Changed = true;
+		}
+	}
+	return Changed ? STRING_VALUE(Result.c_str()) : Text;
+}
+
 STRING_VALUE CStringTable::translate(const STRING_ID& str_id) const
 {
-	return Translate(str_id, false);
+	return ApplyUserTokens(Translate(str_id, false));
 }
 
 STRING_VALUE CStringTable::Translate(const STRING_ID& Id, bool ShortKeyNames) const

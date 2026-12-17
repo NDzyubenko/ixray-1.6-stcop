@@ -103,6 +103,53 @@ typename CSIni_Table::ITEM_TABLE& CSIni_Table::table	()
 	m_pTable->resize(table_size);
 
 	string64 buffer;
+
+	// [GW compat] Global War has no [communities_relations]: its scripts set
+	// relations at game start, so start from a zero-filled table
+	if (!pSettings->section_exist(table_sect))
+	{
+		Msg("! [GW compat] table section [%s] not found, using zeros", table_sect);
+		for (auto& Row : *m_pTable)
+			Row.assign(cur_table_width, T_ITEM());
+
+		// Global War keeps the faction relations in creatures\relations\<faction>.ltx,
+		// section [<faction>], one line per other faction; actor_<x> uses the lines of <x>
+		if (!xr_strcmp(table_sect, "communities_relations"))
+		{
+			auto BaseId = [](const char* Id) -> xr_string
+			{
+				return (!strncmp(Id, "actor_", 6) && Id[6]) ? xr_string(Id + 6) : xr_string(Id);
+			};
+			u32 Loaded = 0;
+			for (size_t From = 0; From < table_size; ++From)
+			{
+				const shared_str FromId = T_INI_LOADER::IndexToId((typename T_INI_LOADER::index_type)From, nullptr, true);
+				if (!FromId.size())
+					continue;
+				const xr_string FromBase = BaseId(FromId.c_str());
+				string_path Name, Full;
+				xr_sprintf(Name, "creatures\\relations\\%s.ltx", FromBase.c_str());
+				if (!FS.exist(Full, "$game_config$", Name))
+					continue;
+				CInifile Ini(Full);
+				if (!Ini.section_exist(FromBase.c_str()))
+					continue;
+				++Loaded;
+				for (size_t To = 0; To < cur_table_width && To < table_size; ++To)
+				{
+					const shared_str ToId = T_INI_LOADER::IndexToId((typename T_INI_LOADER::index_type)To, nullptr, true);
+					if (!ToId.size())
+						continue;
+					const xr_string ToBase = BaseId(ToId.c_str());
+					if (Ini.line_exist(FromBase.c_str(), ToBase.c_str()))
+						(*m_pTable)[From][To] = convert<T_ITEM>(Ini.r_string(FromBase.c_str(), ToBase.c_str()));
+				}
+			}
+			Msg("* [GW compat] faction relations loaded from creatures\\relations\\ (%u factions)", Loaded);
+		}
+		return *m_pTable;
+	}
+
 	CInifile::Sect&	table_ini = pSettings->r_section(table_sect);
 
 	R_ASSERT3(table_ini.Data.size() == table_size, "wrong size for table in section", table_sect);

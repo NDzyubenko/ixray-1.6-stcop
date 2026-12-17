@@ -216,6 +216,66 @@ bool LoadScriptToGlobal(lua_State* L, const char* name, bool KernelScript)
 	return true;
 };
 
+/******************** [GW compat] require("scripts.a.b") ********************/
+// OpenXRay resolves require() against gamedata: "scripts.a.b" -> $game_data$\scripts\a\b.script
+static int gw_gamedata_module_loader(lua_State* L)
+{
+	const char* name = luaL_checkstring(L, 1);
+
+	xr_string rel = name;
+	for (char& ch : rel)
+		if (ch == '.')
+			ch = '\\';
+
+	string_path fn;
+	const char* exts[] = {".script", ".lua"};
+	IReader* R = nullptr;
+	for (const char* ext : exts)
+	{
+		xr_string candidate = rel + ext;
+		if (FS.exist(fn, "$game_data$", candidate.c_str()))
+		{
+			R = FS.r_open(fn);
+			break;
+		}
+	}
+
+	if (!R)
+	{
+		lua_pushfstring(L, "\n\tno file '%s.script' in $game_data$", rel.c_str());
+		return 1;
+	}
+
+	const char* data = static_cast<const char*>(R->pointer());
+	size_t size = (size_t)R->length();
+	if (size >= 3 && (u8)data[0] == 0xEF && (u8)data[1] == 0xBB && (u8)data[2] == 0xBF)
+	{
+		data += 3;
+		size -= 3;
+	}
+
+	int err = luaL_loadbuffer(L, data, size, name);
+	FS.r_close(R);
+	if (err)
+		return lua_error(L);
+
+	return 1;
+}
+
+static void gw_register_gamedata_loader(lua_State* L)
+{
+	lua_getglobal(L, "package");
+	if (!lua_istable(L, -1)) { lua_pop(L, 1); return; }
+	lua_getfield(L, -1, "loaders");
+	if (lua_istable(L, -1))
+	{
+		const int next = (int)lua_objlen(L, -1) + 1;
+		lua_pushcfunction(L, gw_gamedata_module_loader);
+		lua_rawseti(L, -2, next);
+	}
+	lua_pop(L, 2);
+}
+
 void lua_init_ext(lua_State* L)
 {
 	luaopen_marshal(L);
@@ -224,6 +284,11 @@ void lua_init_ext(lua_State* L)
 	luaopen_lfs(L);
 	luaopen_LuaXML_lib(L);
 	luaopen_utf8(L);
+
+	// [GW compat] OpenXRay exposes its string/table extensions as require("lua_extensions").
+	// IX-Ray opens them above directly, so the module only has to resolve.
+	luaL_dostring(L, "package.preload['lua_extensions'] = function() return true end");
+	gw_register_gamedata_loader(L);
 
 
 	LoadScriptToGlobal(L, "global.lua");

@@ -12,6 +12,13 @@
 
 using namespace luabind;
 
+// [GW compat]
+static Fvector2& gw_vector2_set_x(Fvector2* self, float x)
+{
+	self->x = x;
+	return *self;
+}
+
 #pragma optimize("s",on)
 template<>
 void CScriptFvector::script_register(lua_State *L)
@@ -128,7 +135,9 @@ void CScriptFvector::script_register(lua_State *L)
 			.def_readwrite("y",					&Fvector2::y)
 			.def(								constructor<>())
 			.def("set",							(Fvector2 & (Fvector2::*)(float,float))(&Fvector2::set),																return_reference_to<1>())
-			.def("set",							(Fvector2 & (Fvector2::*)(const Fvector2 &))(&Fvector2::set),															return_reference_to<1>()),
+			.def("set",							(Fvector2 & (Fvector2::*)(const Fvector2 &))(&Fvector2::set),															return_reference_to<1>())
+			// [GW compat] vector2():set(x) - only x given, y keeps its value
+			.def("set",							&gw_vector2_set_x,																										return_reference_to<1>()),
 
 		class_<Fbox>("Fbox")
 			.def_readwrite("min",				&Fbox::min)

@@ -84,6 +84,11 @@ void CImGuiManager::InitPlatform()
 
 	//io.Fonts->Build();
 
+	// [GW compat] the developer panel (menu bar at the top, Alt grabbing the mouse) is
+	// hidden for players: Ctrl+Alt still toggles it, or start with -dev_panel
+	if (!Device.IsEditorMode() && !strstr(Core.Params, "-dev_panel"))
+		DrawUIRender = false;
+
 #ifdef DEBUG_DRAW
 	if (Core.ParamsData.test(ECoreParams::no_debug_panel))
 		DrawUIRender = false;

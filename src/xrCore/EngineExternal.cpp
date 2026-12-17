@@ -10,7 +10,32 @@ CEngineExternal::CEngineExternal() :
 {
 	string_path fname;
 	FS.update_path(fname, _game_config_, "engine_external.ltx");
-	pOptions = new CInifile(fname);
+
+	// [GW compat] the first instance is built before addons are mounted, so a mod
+	// that keeps engine_external.ltx in an addon also puts a copy next to fsgame.ltx.
+	// That folder isn't in the FS index -> read it from disk directly.
+	pOptions = nullptr;
+	if (!FS.exist(fname) && GetFileAttributesA("engine_external.ltx") != INVALID_FILE_ATTRIBUTES)
+	{
+		if (FILE* f = fopen("engine_external.ltx", "rb"))
+		{
+			fseek(f, 0, SEEK_END);
+			const long size = ftell(f);
+			fseek(f, 0, SEEK_SET);
+			xr_vector<u8> data(size > 0 ? size_t(size) : 0);
+			const size_t got = data.empty() ? 0 : fread(data.data(), 1, data.size(), f);
+			fclose(f);
+
+			if (got == data.size() && !data.empty())
+			{
+				IReader R(data.data(), (int)data.size());
+				pOptions = new CInifile(&R);
+			}
+		}
+	}
+
+	if (!pOptions)
+		pOptions = new CInifile(fname);
 
 	if (pOptions->section_exist("shaders_options"))
 	{

@@ -487,6 +487,20 @@ bool InternalDevice11::CreateD3D11()
 			return false;
 		}
 
+#ifdef IXR_WINDOWS
+		// [GW compat] DXGI's own Alt+Enter switches to exclusive fullscreen behind the engine:
+		// SDL and the render targets keep the old mode and the picture freezes. Fullscreen is
+		// handled by the engine (rs_fullscreen / rs_borderless), so turn DXGI's handler off.
+		{
+			IDXGIFactory1* Factory = nullptr;
+			if (HWSwapchain && SUCCEEDED(HWSwapchain->GetParent(IID_PPV_ARGS(&Factory))))
+			{
+				Factory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
+				Factory->Release();
+			}
+		}
+#endif
+
 		FeatureLevel = CurLevel;
 		if (FeatureLevel == D3D_FEATURE_LEVEL_11_1)
 		{

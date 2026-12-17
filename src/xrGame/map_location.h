@@ -112,6 +112,14 @@ public:
 	void					SetHint							(const shared_str& hint);
 	CComplexMapSpot*		complex_spot					()					{return m_complex_spot;}
 	CMapSpot*				LevelMapSpot					()					{return m_level_spot;}
+	// [GW compat] iterate visual spots (needs map_spot.h at instantiation point)
+	template<typename F>
+	void					ForEachSpot						(F&& Func)
+	{
+		if (m_level_spot)		Func(m_level_spot);
+		if (m_minimap_spot)		Func(m_minimap_spot);
+		if (m_complex_spot)		Func(m_complex_spot);
+	}
 	const CMiniMapSpot*		MiniMapSpot						()					{return m_minimap_spot;}
 
 	IC bool					PointerEnabled					()					{return SpotEnabled() && !!m_flags.test(ePointerEnabled);};

@@ -77,6 +77,29 @@ void  CHARACTER_COMMUNITY::set_relation			(s32 from, s32 to, s32 goodwill)
 	m_relation_table.table()[from][to] = goodwill;
 }
 
+s32 CHARACTER_COMMUNITY::default_relation(s32 from, s32 to)
+{
+	static GOODWILL_TABLE DefaultTable;
+	static bool Initialized = false;
+	if (!Initialized)
+	{
+		DefaultTable.set_table_params("communities_relations");
+		Initialized = true;
+	}
+
+	auto& Table = DefaultTable.table();
+	if (from < 0 || to < 0 || from >= (s32)Table.size() || to >= (s32)Table[from].size())
+		return 0;
+
+	return Table[from][to];
+}
+
+void CHARACTER_COMMUNITY::reset_relations()
+{
+	// Table is lazily re-read from game_relations.ltx on next access
+	m_relation_table.clear();
+}
+
 float  CHARACTER_COMMUNITY::sympathy			(s32 comm)
 {
 	VERIFY(comm >= 0 && comm <(int)m_sympathy_table.table().size());

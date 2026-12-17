@@ -56,6 +56,12 @@ void dxUIRender::SetScissor(Irect* rect)
 void dxUIRender::GetActiveTextureResolution(Fvector2 &res)
 {
 	CTexture* T = RCache.get_ActiveTexture(0);
+	// [GW compat] a texture that failed to load leaves no surface: don't crash the UI
+	if (!T)
+	{
+		res.set(1.f, 1.f);
+		return;
+	}
 	res.set(float(T->get_Width()),float(T->get_Height()));
 }
 
