@@ -66,6 +66,303 @@ IC void	Reduce(size_t& w, size_t& h, size_t& l, int& skip)
 	if (h < 4) h = 4;
 }
 
+// [GW compat] Background texture prefetch. A model that shows up during play (an NPC's weapon
+// coming online) used to load its 4K textures on the main thread: 0.2-1 s hitches. The game
+// names the models that are about to appear (GW_PrefetchVisual); a worker thread reads their
+// .ogf, loads the textures (texture_load is already thread-safe: level load runs it in
+// parallel) and keeps them until the main thread asks for them.
+#include "../../xrEngine/IGame_Persistent.h"
+#include "../../xrEngine/IGame_Level.h"
+#include "../../xrEngine/device.h"
+#include "../../xrEngine/Fmesh.h"
+#include <thread>
+#include <atomic>
+
+namespace
+{
+	struct GWPrefetched { IRHISurface* Surface; u32 Size; };
+	xrCriticalSection GWLock;
+	xr_map<xr_string, GWPrefetched> GWReady;	// loaded, not asked for yet
+	xr_set<xr_string> GWSeen;					// loaded or being loaded this level
+	std::atomic<bool> GWStop{ false };
+	std::atomic<bool> GWBusy{ false };
+	std::atomic<u32> GWGeneration{ 0 };
+	std::atomic<u64> GWBytes{ 0 };
+	bool GWStarted = false;
+	thread_local bool GWInWorker = false;
+	constexpr u64 GWBudget = u64(1536) << 20;	// textures waiting to be used, at most
+
+	xr_string GWKey(const char* Name)
+	{
+		string_path s; xr_strcpy(s, Name); fix_texture_name(s); _strlwr(s);
+		return s;
+	}
+
+	void GWCollect(IReader* R, xr_vector<xr_string>& Out, int Depth)
+	{
+		if (Depth > 6) return;
+		if (IReader* T = R->open_chunk(OGF_TEXTURE))
+		{
+			string_path Tex; T->r_stringZ(Tex, sizeof(Tex));
+			for (int i = 0, n = _GetItemCount(Tex); i < n; ++i)
+			{
+				string_path One; _GetItem(Tex, i, One);
+				if (One[0]) Out.push_back(One);
+			}
+			T->close();
+		}
+		if (IReader* C = R->open_chunk(OGF_CHILDREN))
+		{
+			for (u32 i = 0;; ++i)
+			{
+				IReader* O = C->open_chunk(i);
+				if (!O) break;
+				GWCollect(O, Out, Depth + 1);
+				O->close();
+			}
+			C->close();
+		}
+	}
+
+	void GWPrefetchTexture(const char* Name)
+	{
+		const xr_string Key = GWKey(Name);
+		const u32 Gen = GWGeneration;
+		{
+			xrCriticalSectionGuard g(GWLock);
+			if (!GWSeen.insert(Key).second) return;
+		}
+		if (GWBytes > GWBudget) return;
+		string_path fn;
+		if (!FS.exist(fn, _game_textures_, Key.c_str(), ".dds")) return;
+		u32 Size = 0;
+		GWInWorker = true;
+		IRHISurface* S = RImplementation.texture_load(Key.c_str(), Size, false);
+		GWInWorker = false;
+		if (!S) return;
+		xrCriticalSectionGuard g(GWLock);
+		if (Gen != GWGeneration || GWReady.count(Key)) { _RELEASE(S); return; }
+		GWReady[Key] = { S, Size };
+		GWBytes += Size;
+	}
+
+	void GWPrefetchModel(const xr_string& Visual)
+	{
+		string_path fn;
+		if (!FS.exist(fn, "$game_meshes$", Visual.c_str(), ".ogf")) return;
+		IReader* R = FS.r_open(fn);
+		if (!R) return;
+		xr_vector<xr_string> Tex;
+		GWCollect(R, Tex, 0);
+		FS.r_close(R);
+		for (const xr_string& T : Tex)
+		{
+			if (GWStop) return;
+			GWPrefetchTexture(T.c_str());
+			GWPrefetchTexture((T + "_bump").c_str());
+			GWPrefetchTexture((T + "_bump#").c_str());
+		}
+	}
+
+	// textures a model asked for during play: the CTexture shows a placeholder until the
+	// worker has the real one, then GWAsyncApply() swaps it in on the main thread
+	struct GWAsyncJob { ref_texture Texture; xr_string Key; IRHISurface* Placeholder; IRHISurface* Result; u32 Size; u32 Gen; };
+	xr_list<GWAsyncJob> GWJobs;		// owned by the main thread, Key/Result shared under GWLock
+	xr_deque<GWAsyncJob*> GWJobQueue;
+	xr_vector<GWAsyncJob*> GWJobDone;
+	IRHISurface* GWPlaceholder[3] = {};	// diffuse, _bump, _bump#
+
+	bool GWRunAsyncJob()
+	{
+		GWAsyncJob* Job = nullptr;
+		xr_string Key;
+		{
+			xrCriticalSectionGuard g(GWLock);
+			if (GWJobQueue.empty()) return false;
+			Job = GWJobQueue.front(); GWJobQueue.pop_front();
+			Key = Job->Key;
+		}
+		u32 Size = 0;
+		GWInWorker = true;
+		IRHISurface* S = RImplementation.texture_load(Key.c_str(), Size, false);
+		GWInWorker = false;
+		xrCriticalSectionGuard g(GWLock);
+		Job->Result = S; Job->Size = Size;
+		GWJobDone.push_back(Job);
+		return true;
+	}
+
+	void GWWorkerLoop()
+	{
+		xr_string Visual;
+		while (!GWStop)
+		{
+			GWBusy = true;
+			const bool Did = GWRunAsyncJob();
+			GWBusy = false;
+			if (Did) continue;
+			if (!GW_PrefetchPop(Visual)) { Sleep(5); continue; }
+			GWBusy = true;
+			if (!GWStop) GWPrefetchModel(Visual);
+			GWBusy = false;
+		}
+	}
+}
+
+// main thread: a texture the worker already has, or nullptr
+static IRHISurface* GWTakePrefetched(const char* Name, u32& Size)
+{
+	if (GWInWorker) return nullptr;
+	if (!GWStarted)
+	{
+		GWStarted = true;
+		GWStop = false;
+		std::thread(GWWorkerLoop).detach();
+	}
+	const xr_string Key = GWKey(Name);
+	xrCriticalSectionGuard g(GWLock);
+	GWSeen.insert(Key);
+	auto it = GWReady.find(Key);
+	if (it == GWReady.end()) return nullptr;
+	IRHISurface* S = it->second.Surface;
+	Size = it->second.Size;
+	GWBytes -= Size;
+	GWReady.erase(it);
+	return S;
+}
+
+static IRHISurface* GWMakeGray()
+{
+	u32 Px[16]; for (u32& p : Px) p = 0xff808080;
+	D3D11_TEXTURE2D_DESC D = {};
+	D.Width = D.Height = 4; D.MipLevels = D.ArraySize = 1; D.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	D.SampleDesc.Count = 1; D.Usage = D3D11_USAGE_DEFAULT; D.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+	D3D11_SUBRESOURCE_DATA Init = { Px, 16, 0 };
+	ID3D11Texture2D* T = nullptr;
+	if (FAILED(RDevice->CreateTexture2D(&D, &Init, &T)) || !T) return nullptr;
+	RHITextureDesc desc;
+	desc.Width = 4; desc.Height = 4; desc.Depth = 1; desc.MipLevels = 1;
+	desc.Format = (ERHI_FORMAT)DXGI_FORMAT_R8G8B8A8_UNORM; desc.Usage = (ERHI_USAGE)D3D11_USAGE_DEFAULT;
+	desc.BindFlags = (ERHI_BIND_FLAG)D3D11_BIND_SHADER_RESOURCE; desc.CPUAccessFlags = 0; desc.MiscFlags = 0;
+	return GRHI->CreateTextureFromMemory(T, 0, desc);
+}
+
+// CTexture::Load during play: a big texture gets a placeholder now and the real one later.
+// Returns true when it took the texture over.
+static bool GWForceSync = false;
+bool GWAsyncTexture(CTexture* T)
+{
+	if (GWForceSync || !ps_r__common_flags.test(RFLAG_GW_ASYNC_TEX) || !g_pGameLevel || load_screen_renderer.IsActive()) return false;
+	const char* Name = *T->cName;
+	if (!Name || strchr(Name, '$')) return false;
+	const xr_string Key = GWKey(Name);
+	// only world assets: a menu, a load screen or the PDA map must show at once, not after a placeholder
+	for (const char* Pfx : { "ui\\", "intro\\", "map\\", "wm\\", "pda\\" })
+		if (Key.find(Pfx) == 0) return false;
+	string_path fn;
+	if (FS.exist(fn, "$level$", Key.c_str(), ".dds")) return false;
+	const CLocatorAPI::file* F = FS.exist(fn, _game_textures_, Key.c_str(), ".dds");
+	if (!F || F->size_real < (1u << 20)) return false;
+	{
+		xrCriticalSectionGuard g(GWLock);
+		if (GWReady.count(Key)) return false;	// prefetched: texture_load hands it over at once
+	}
+	const int Kind = strstr(Key.c_str(), "_bump#") ? 2 : strstr(Key.c_str(), "_bump") ? 1 : 0;
+	if (!GWPlaceholder[Kind])
+	{
+		u32 Dummy = 0;
+		GWInWorker = true;	// not from the prefetch cache
+		GWPlaceholder[Kind] = Kind == 0 ? GWMakeGray() : RImplementation.texture_load(Kind == 1 ? "ed\\ed_dummy_bump" : "ed\\ed_dummy_bump#", Dummy, false);
+		GWInWorker = false;
+		if (!GWPlaceholder[Kind]) return false;
+	}
+	if (!GWStarted) { GWStarted = true; GWStop = false; std::thread(GWWorkerLoop).detach(); }
+	T->surface_set(GWPlaceholder[Kind]);
+	T->flags.MemoryUsage = 0;
+	GWJobs.push_back({ T, Key, GWPlaceholder[Kind], nullptr, 0, GWGeneration });
+	xrCriticalSectionGuard g(GWLock);
+	GWJobQueue.push_back(&GWJobs.back());
+	return true;
+}
+
+// main thread, every frame: swap finished textures in
+void GWAsyncApply()
+{
+	xr_vector<GWAsyncJob*> Done;
+	{
+		xrCriticalSectionGuard g(GWLock);
+		if (GWJobDone.empty()) return;
+		Done.swap(GWJobDone);
+	}
+	for (GWAsyncJob* Job : Done)
+	{
+		CTexture* T = Job->Texture._get();
+		if (Job->Result && T && T->pSurface == Job->Placeholder && Job->Gen == GWGeneration)
+		{
+			T->surface_set(Job->Result);
+			T->flags.MemoryUsage = Job->Size;
+		}
+		_RELEASE(Job->Result);
+		for (auto it = GWJobs.begin(); it != GWJobs.end(); ++it)
+			if (&*it == Job) { GWJobs.erase(it); break; }
+	}
+}
+
+// level unload: drop what wasn't used. Every job (and the texture reference it holds) must be gone before
+// the level's resources are torn down: a job the worker was still loading used to outlive the level and drop
+// its CTexture during the next load, while the resource manager was rebuilding (crash on a later save load)
+void GWPrefetchClear()
+{
+	GW_PrefetchReset();
+	{
+		xrCriticalSectionGuard g(GWLock);
+		++GWGeneration;
+		GWJobQueue.clear();
+	}
+	for (int i = 0; i < 300 && GWBusy; ++i) Sleep(5);	// the job in the worker's hands, if any
+	xr_vector<GWAsyncJob*> Done;
+	{
+		xrCriticalSectionGuard g(GWLock);
+		Done.swap(GWJobDone);
+		for (auto& it : GWReady) _RELEASE(it.second.Surface);
+		GWReady.clear();
+		GWSeen.clear();
+		GWBytes = 0;
+	}
+	for (GWAsyncJob* Job : Done) _RELEASE(Job->Result);
+	if (GWBusy)
+	{
+		Msg("! [GW] async texture worker still busy at level unload");
+		return;
+	}
+	// a texture that outlives the level (still referenced) gets its real image now, synchronously
+	xr_list<GWAsyncJob> Jobs;
+	Jobs.swap(GWJobs);
+	GWForceSync = true;
+	for (GWAsyncJob& Job : Jobs)
+	{
+		CTexture* T = Job.Texture._get();
+		if (T && T->pSurface == Job.Placeholder && !GWStop)
+		{
+			T->surface_set(nullptr);
+			T->Load();
+		}
+	}
+	GWForceSync = false;
+	Jobs.clear();
+}
+
+// render shutdown: stop the worker before the device goes away
+void GWPrefetchStop()
+{
+	GWStop = true;
+	for (int i = 0; i < 200 && GWBusy; ++i) Sleep(10);
+	GWPrefetchClear();
+	GWStarted = false;
+	GWAsyncApply();	// releases finished results (generation changed)
+	for (IRHISurface*& P : GWPlaceholder) _RELEASE(P);
+}
+
 IC void PrintLoadTextureError(HRESULT hr, TexMetadata& imageInfo, const char* fname, int img_loaded_lod, D3D11_USAGE usage)
 {
 	auto isPowerOfTwo = [](int x)
@@ -152,6 +449,16 @@ IRHISurface* CRender::texture_load(const char* fRName, u32& ret_msize, bool bSta
 	// Staging control
 	static bool bAllowStaging = !ps_r__common_flags.test(RFLAG_NO_RAM_TEXTURES);
 	bStaging &= bAllowStaging;
+
+	if (!bStaging)
+	{
+		u32 PrefetchedSize = 0;
+		if (IRHISurface* S = GWTakePrefetched(fRName, PrefetchedSize))
+		{
+			ret_msize = PrefetchedSize;
+			return S;
+		}
+	}
 
 	DDS_FLAGS textureFlag = DDS_FLAGS::DDS_FLAGS_NONE;
 	ID3DBaseTexture* pTexture2D = nullptr;

@@ -122,3 +122,9 @@ public:
 extern ENGINE_API IGame_Persistent* g_pGamePersistent;
 
 #include "IGame_Menu.h"
+
+// [GW compat] models that are about to appear in the level: the game names them, the renderer
+// loads their textures on a background thread so they don't stall a frame later.
+ENGINE_API void GW_PrefetchVisual(const char* Name);	// game: queue once per level
+ENGINE_API bool GW_PrefetchPop(xr_string& Name);		// renderer worker
+ENGINE_API void GW_PrefetchReset();						// level unload

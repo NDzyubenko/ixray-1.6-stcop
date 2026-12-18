@@ -24,7 +24,7 @@ void CSoundRender_Source::decompress(u32 line, OggVorbis_File* ovf)
 	i_decompress_fr(ovf,dest,left);
 }
 
-void CSoundRender_Source::LoadWave	(const char* pName)
+bool CSoundRender_Source::LoadWave	(const char* pName)
 {
 	PROF_EVENT("Sound: Load ogg");
 	pname					= pName;
@@ -39,11 +39,19 @@ void CSoundRender_Source::LoadWave	(const char* pName)
 	ovc.seek_func			= ov_seek_func;
 	ovc.close_func			= ov_close_func;
 	ovc.tell_func			= ov_tell_func;
-	ov_open_callbacks		(m_wave, &m_ovf, nullptr, 0, ovc);
+	const int open_res		= ov_open_callbacks(m_wave, &m_ovf, nullptr, 0, ovc);
 
-	vorbis_info* ovi		= ov_info(&m_ovf, -1);
-	// verify
-	R_ASSERT3				(ovi, "Invalid source info:", pname.c_str());
+	vorbis_info* ovi		= open_res == 0 ? ov_info(&m_ovf, -1) : nullptr;
+	// [GW compat] an unreadable ogg must not throw: it happens inside an NPC's script net_spawn
+	// (add_sound) and the exception through Lua leaves that NPC half spawned (stands, doesn't shoot)
+	if (!ovi)
+	{
+		Msg("! [GW compat] can't decode sound '%s' (%d)", pname.c_str(), open_res);
+		if (open_res == 0) ov_clear(&m_ovf);
+		FS.r_close(m_wave);
+		m_wave = nullptr;
+		return false;
+	}
 	//R_ASSERT3				(ovi->rate==44100, "Invalid source rate:", pname.c_str());
 
 #ifdef DEBUG
@@ -111,6 +119,7 @@ void CSoundRender_Source::LoadWave	(const char* pName)
 		FS.r_close(m_wave);
 		ov_clear(&m_ovf);
 	}
+	return true;
 }
 
 void CSoundRender_Source::load(const char* name)
@@ -130,7 +139,14 @@ void CSoundRender_Source::load(const char* name)
 		Msg("! Can't find sound '%s'", fname.c_str());
 	}
 
-	LoadWave			(fn);
+	if (!LoadWave(fn))	// [GW compat] retry once (a transient read failure), then play silence
+	{
+		if (!LoadWave(fn))
+		{
+			FS.update_path(fn, "$game_sounds$", "$no_sound.ogg");
+			LoadWave(fn);
+		}
+	}
 	SoundRender->cache.cat_create	(CAT, dwBytesTotal);
 }
 

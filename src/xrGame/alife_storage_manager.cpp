@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include <io.h>
 #include "alife_storage_manager.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
@@ -29,6 +30,26 @@ using namespace ALife;
 
 CALifeStorageManager::~CALifeStorageManager()
 {
+}
+
+// [GW compat] GW keeps its script state in a .scoc file next to the save, opened from Lua by the name the
+// engine passes. Quick and auto saves were named in cp1251 on save but the loader passes the path in UTF-8:
+// Lua's io.open takes the bytes as they are, so the two names pointed to different files and loading such a
+// save silently lost all of GW's script state (war data, statistics, achievements). Pass UTF-8 both ways,
+// and on load fall back to a .scoc written under the old cp1251 name.
+static xr_string GWScriptSaveName(const char* name)
+{
+	return IsUTF8(name) ? xr_string(name) : Platform::ANSI_TO_UTF8(name);
+}
+
+static bool GWScocExists(const xr_string& scopPath)
+{
+	xr_string scoc = scopPath;
+	const size_t dot = scoc.rfind('.');
+	if (dot != xr_string::npos)
+		scoc.resize(dot);
+	scoc += ".scoc";
+	return _access(scoc.c_str(), 0) == 0;
 }
 
 void CALifeStorageManager::save(const char* save_name_no_check, bool update_name)
@@ -57,7 +78,7 @@ void CALifeStorageManager::save(const char* save_name_no_check, bool update_name
 	luabind::functor<void> funct1;
 	if (ai().script_engine().functor("alife_storage_manager.CALifeStorageManager_before_save", funct1))
 	{
-		funct1((const char*)m_save_name);
+		funct1(GWScriptSaveName(m_save_name).c_str());
 	}
 
 	u32 source_count;
@@ -127,7 +148,17 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, const char
 	ai().script_engine().functor("alife_storage_manager.CALifeStorageManager_load", funct);
 	if (funct)
 	{
-		funct(file_name);
+		xr_string scriptName = GWScriptSaveName(file_name);
+		if (!GWScocExists(scriptName))
+		{
+			const xr_string oldName = Platform::UTF8_to_CP1251(scriptName);
+			if (oldName != scriptName && GWScocExists(oldName))
+			{
+				Msg("~ [GW compat] script save data found under the old cp1251 name");
+				scriptName = oldName;
+			}
+		}
+		funct(scriptName.c_str());
 	}
 
 	time_manager().load(source);

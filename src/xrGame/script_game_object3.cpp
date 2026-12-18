@@ -1,4 +1,4 @@
-////////////////////////////////////////////////////////////////////////////
+﻿////////////////////////////////////////////////////////////////////////////
 //	Module 		: script_game_object_script3.cpp
 //	Created 	: 17.11.2004
 //  Modified 	: 17.11.2004
@@ -116,7 +116,7 @@ u8 CScriptGameObject::GetRemainingUses()
 		return eItm->GetRemainingUses();
 	}
 
-	ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CGameObject : cannot be cast to CEatableItem!");
+	// [GW compat] CoC scripts ask any item for its uses (0 = not eatable), no error spam
 	return 0;
 }
 
@@ -127,7 +127,7 @@ u8 CScriptGameObject::GetMaxUses()
 		return eItm->GetMaxUses();
 	}
 
-	ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CGameObject : cannot be cast to CEatableItem!");
+	// [GW compat] see GetRemainingUses
 	return 0;
 }
 

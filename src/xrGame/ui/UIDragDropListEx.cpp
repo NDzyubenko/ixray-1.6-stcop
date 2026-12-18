@@ -787,6 +787,20 @@ int CUIDragDropListEx::ScrollPos()
 	return m_vScrollBar->GetScrollPos();
 }
 
+// [GW compat] can a fixed-size list (an equipment slot) take this item without the "no free room" assert?
+bool CUIDragDropListEx::HasRoomFor(CUICellItem* itm)
+{
+	if (IsAutoGrow()) return true;
+	Ivector2 size = itm->GetGridSize();
+	if (GetVerticalPlacement()) std::swap(size.x, size.y);
+	Ivector2 tmp;
+	for (tmp.y = 0; tmp.y <= m_container->m_cellsCapacity.y - size.y; ++tmp.y)
+		for (tmp.x = 0; tmp.x <= m_container->m_cellsCapacity.x - size.x; ++tmp.x)
+			if (m_container->IsRoomFree(tmp, itm->GetGridSize()))
+				return true;
+	return false;
+}
+
 void CUIDragDropListEx::SetItem(CUICellItem* itm) //auto
 {
 	if(m_container->AddSimilar(itm)){

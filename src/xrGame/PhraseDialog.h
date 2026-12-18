@@ -65,6 +65,7 @@ public:
 
 	//список предикатов начала диалога
 	virtual bool			Precondition		(const CGameObject* pSpeaker1, const CGameObject* pSpeaker2);
+	bool					HasStartPhrase		() { return data()->m_PhraseGraph.vertex("0") != nullptr; } // [GW compat]
 
 	//список доступных в данный момент фраз
 	virtual const PHRASE_VECTOR& PhraseList		() const			{return m_PhraseVector;}

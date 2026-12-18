@@ -178,3 +178,35 @@ void IGame_Persistent::OnAssetsChanged()
 {
 	Device.m_pRender->OnAssetsChanged();
 }
+
+// [GW compat] see IGame_Persistent.h
+namespace
+{
+	xrCriticalSection GWPrefetchLock;
+	xr_deque<xr_string> GWPrefetchQueue;
+	xr_set<xr_string> GWPrefetchSeen;
+}
+
+void GW_PrefetchVisual(const char* Name)
+{
+	if (!Name || !Name[0]) return;
+	string_path n; xr_strcpy(n, Name); _strlwr(n);
+	xrCriticalSectionGuard g(GWPrefetchLock);
+	if (GWPrefetchSeen.insert(n).second) GWPrefetchQueue.push_back(n);
+}
+
+bool GW_PrefetchPop(xr_string& Name)
+{
+	xrCriticalSectionGuard g(GWPrefetchLock);
+	if (GWPrefetchQueue.empty()) return false;
+	Name = GWPrefetchQueue.front();
+	GWPrefetchQueue.pop_front();
+	return true;
+}
+
+void GW_PrefetchReset()
+{
+	xrCriticalSectionGuard g(GWPrefetchLock);
+	GWPrefetchQueue.clear();
+	GWPrefetchSeen.clear();
+}

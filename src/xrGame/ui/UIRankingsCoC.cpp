@@ -47,15 +47,17 @@ void CUIRankingsCoC::init_from_xml(CUIXml& xml, u8 index, bool bUnique)
 }
 void CUIRankingsCoC::Update()
 {
-	if(ParentHasMe())
+	// [GW compat] the row used to stop updating once shown: a stalker who died (or a list re-sorted on the
+	// next PDA open) kept his old name and rank. Re-read the row twice a second instead.
+	if (Device.dwTimeGlobal < m_next_refresh)
 		return;
+	m_next_refresh = Device.dwTimeGlobal + 500;
 
 	luabind::functor<bool> functorCanShow;
 	if (ai().script_engine().functor("pda.coc_rankings_can_show", functorCanShow))
 	{
 		if (functorCanShow(m_index))
 		{
-			if(!ParentHasMe())
 			{
 				luabind::functor<const char*> functorSetName;
 				if (ai().script_engine().functor("pda.coc_rankings_set_name", functorSetName))
@@ -92,7 +94,8 @@ void CUIRankingsCoC::Update()
 				}
 				*/
 
-				m_parent->AddWindow(this, false);
+				if (!ParentHasMe())
+					m_parent->AddWindow(this, false);
 				if (!this->IsShown())
 					Show(true);
 			}

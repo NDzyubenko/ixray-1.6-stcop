@@ -119,6 +119,7 @@ public:
 
 			void			SetAutoGrow			(bool b);
 			bool			IsAutoGrow			();
+			bool			HasRoomFor			(CUICellItem* itm); // [GW compat]
 			void			SetGrouping			(bool b);
 			bool			IsGrouping			();
 			void			SetGroupAcrossSlots(bool Enabled) { m_flags.set(GroupAcrossSlots, Enabled); }

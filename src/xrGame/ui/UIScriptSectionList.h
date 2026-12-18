@@ -24,6 +24,9 @@ public:
 	const char* SectionScript() const { return m_key.c_str(); }
 	bool EqualTo(CUICellItem* itm) override;
 
+	// a section has no condition: never show the bar the base class creates
+	void Update() override;
+
 	// free per-item value scripts attach (faction editor: spawn probability)
 	float prop = 1.f;
 

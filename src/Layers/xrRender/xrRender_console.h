@@ -231,6 +231,7 @@ enum
 	R4FLAG_TSHDOWS = (1<<20),
 	RFLAG_SUN_HOM = (1<<21),
 	R4FLAG_FLASHLIGHT_BEAM = (1<<22),
+	RFLAG_GW_ASYNC_TEX = (1<<23),	// [GW compat] big textures needed during play load in the background
 };
 
 #if RENDER == R_R4

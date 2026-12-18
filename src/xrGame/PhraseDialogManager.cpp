@@ -110,6 +110,10 @@ bool CPhraseDialogManager::AddAvailableDialog(shared_str dialog_id, CPhraseDialo
 	const CGameObject*	pSpeakerGO1 = smart_cast<const CGameObject*>(this);		VERIFY(pSpeakerGO1);
 	const CGameObject*	pSpeakerGO2 = smart_cast<const CGameObject*>(partner);	VERIFY(pSpeakerGO2);
 
+	// [GW compat] a dialog whose init_func is missing has no phrases: never offer it
+	if (!phrase_dialog->HasStartPhrase())
+		return false;
+
 	bool predicate_result = phrase_dialog->Precondition(pSpeakerGO1, pSpeakerGO2);
 	if(predicate_result) m_AvailableDialogs.push_back(phrase_dialog);
 	return predicate_result;

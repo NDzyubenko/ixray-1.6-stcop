@@ -6,6 +6,7 @@
 #include "pch_script.h"
 #include "UIScriptSectionList.h"
 #include "UIInventoryUtilities.h"
+#include "../../xrUI/Widgets/UIItemStateDisplay.h"
 #include "../ai_space.h"
 #include "../../xrScripts/script_engine.h"
 
@@ -50,6 +51,13 @@ CUISectionCellItem::CUISectionCellItem(const shared_str& Key)
 	Rect.rb.set(Rect.lt.x + INV_GRID_WIDTH(ScaleIcon) * GridW, Rect.lt.y + INV_GRID_HEIGHT(ScaleIcon) * GridH);
 	inherited::SetTextureRect(Rect);
 	inherited::SetStretchTexture(true);
+}
+
+void CUISectionCellItem::Update()
+{
+	inherited::Update();
+	if (m_pConditionState)
+		m_pConditionState->Show(false);
 }
 
 bool CUISectionCellItem::EqualTo(CUICellItem* itm)

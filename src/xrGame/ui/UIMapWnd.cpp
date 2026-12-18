@@ -1050,12 +1050,25 @@ void CUIMapWnd::ShowHintStr(CUIWindow* parent, const char* text) //map name
 
 void CUIMapWnd::ShowHintSpot( CMapSpot* spot )
 {
+	{ // [GW compat] diagnostics for the first-open hint bug, once a second at most
+		static float s_last = -10.f;
+		if (Device.fTimeGlobal - s_last > 1.f)
+		{
+			s_last = Device.fTimeGlobal;
+			Msg("~ [GW compat] map %p hint spot: zoom state %d, moving %.2f s, shown %d", this, (int)m_zoom_state,
+				m_zoom_end_moving_time - Device.fTimeGlobal, IsShown() ? 1 : 0);
+		}
+	}
 	// do not show any hints until finished zooming
-	if (m_zoom_state != CUIMapWnd::zoom_idle)
+	// [GW compat] only while the map really moves: right after the PDA opened the state machine could
+	// stay out of zoom_idle with the map at rest, and no hint showed until another tab was visited
+	if (m_zoom_state != CUIMapWnd::zoom_idle && Device.fTimeGlobal < m_zoom_end_moving_time)
 	{
 		HideCurHint();
 		return;
 	}
+	if (m_zoom_state != CUIMapWnd::zoom_idle)
+		Msg("~ [GW compat] map hint while zoom state %d", (int)m_zoom_state);
 
 	CUIWindow* owner = m_map_location_hint->GetOwner();
 	if ( !owner )

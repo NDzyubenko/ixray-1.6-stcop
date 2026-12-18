@@ -43,7 +43,7 @@ private:
 	IReader*				m_wave;
 
 	void 					i_decompress_fr			(OggVorbis_File* ovf, char* dest, u32 size);    
-	void					LoadWave 				(const char* name);
+	bool					LoadWave 				(const char* name); // [GW compat] false: not decodable
 public:
 							CSoundRender_Source		();
 							~CSoundRender_Source	();

@@ -360,8 +360,11 @@ void CRender::create()
 	Device.ModelDefferClear = xr_make_delegate(Models, &CModelPool::DeleteQueuedDeffer);
 }
 
+void GWPrefetchStop(); // [GW compat] dx11Texture.cpp
+
 void CRender::destroy() 
 {
+	GWPrefetchStop();
 	ResetSceneCapture();
 	ResetSunShadowCache();
 	m_bMakeAsyncSS = false;
@@ -437,8 +440,11 @@ void CRender::reset_end() {
 	m_bFirstFrameAfterReset = true;
 }
 
+void GWAsyncApply(); // [GW compat] dx11Texture.cpp
+
 void CRender::OnFrame()
 {
+	GWAsyncApply();
 	Models->DeleteQueue();
 
 	//Lights Delete queue

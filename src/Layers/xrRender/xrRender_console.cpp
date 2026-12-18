@@ -181,7 +181,7 @@ Flags32 ps_r2_ls_flags_ext =
 
 Flags32 ps_r__common_flags = 
 { 
-	R2FLAG_USE_BUMP | RFLAG_USE_CACHE | RFLAG_NO_RAM_TEXTURES | RFLAG_MT_TEX_LOAD
+	R2FLAG_USE_BUMP | RFLAG_USE_CACHE | RFLAG_NO_RAM_TEXTURES | RFLAG_MT_TEX_LOAD | RFLAG_GW_ASYNC_TEX
 #ifndef USE_DX11
 	// FX: Для ебучего dx9 надо ВСЕГДА ОСВОБОЖДАТЬ РЕСУРСЫ
 	| RFLAG_DD_TEX_LOAD
@@ -907,6 +907,7 @@ void		xrRender_initconsole	()
 	CMD4(CCC_Integer, "r__mt_static_graph", &g_Dx9ParallelGraph, 0, 1);
 #endif
 	CMD3(CCC_Mask32, "r__mt_texture_load", &ps_r__common_flags, RFLAG_MT_TEX_LOAD);
+	CMD3(CCC_Mask32, "r__gw_async_textures", &ps_r__common_flags, RFLAG_GW_ASYNC_TEX);
 	CMD3(CCC_Mask32, "r__deferred_texture_load", &ps_r__common_flags, RFLAG_DD_TEX_LOAD);
 	CMD3(CCC_Token, "r_aa", &ps_r2_aa_type, aa_type_token);
 	CMD4(CCC_Integer, "r__optimize_static_geom", &opt_static, 0, 2);

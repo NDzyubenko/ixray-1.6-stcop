@@ -196,7 +196,7 @@ const char* CPhraseDialog::GetPhraseText	(const shared_str& phrase_id, bool curr
 	{
 		luabind::functor<const char*>	lua_function;
 		bool functor_exists		= ai().script_engine().functor(ph->m_script_text_id.c_str() ,lua_function);
-		THROW3(functor_exists, "Cannot find function", ph->m_script_text_id.c_str());
+		if (!functor_exists) { Msg("! [GW compat] %s [%s]: missing script function, skipped", "Cannot find function", ph->m_script_text_id.c_str()); return ph->GetText(); }
 
 		ph->m_script_text_val = lua_function	((pSpeakerGO)?pSpeakerGO->lua_game_object():nullptr, m_DialogId.c_str(), phrase_id.c_str());
 		return ph->m_script_text_val.c_str		();
@@ -255,7 +255,7 @@ void CPhraseDialog::load_shared	(const char*)
 
 		luabind::functor<void>	lua_function;
 		bool functor_exists = ai().script_engine().functor(func ,lua_function);
-		THROW3(functor_exists, "Cannot find precondition", func);
+		if (!functor_exists) { Msg("! [GW compat] %s [%s]: missing script function, skipped", "Cannot find precondition", func); return; }
 		lua_function	(this);
 		return;
 	}

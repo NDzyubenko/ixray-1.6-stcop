@@ -912,6 +912,21 @@ bool CUIActorMenuBase::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
 		}
 
 
+		// [GW compat] the slot list can still show a cell the inventory no longer has in this slot (UI and
+		// inventory out of step): send such leftovers to the bag instead of asserting "no free room"
+		for (int guard = 0; guard < 8 && old_owner != new_owner && !new_owner->HasRoomFor(itm) && new_owner->ItemsCount(); ++guard)
+		{
+			CUICellItem* stale = new_owner->GetItemIdx(0);
+			if (!ToBag(stale, false))
+				break;
+		}
+		if (old_owner != new_owner && !new_owner->HasRoomFor(itm))
+		{
+			Msg("! [GW compat] ToSlot: slot %d list has no room, item stays where it was", slot_id);
+			UpdateItemsPlace();
+			return false;
+		}
+
 		bool result							= (!b_own_item) || GetInventoryOwner()->inventory().Slot(slot_id, iitem);
 		VERIFY								(result);
 

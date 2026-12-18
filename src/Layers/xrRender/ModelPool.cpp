@@ -17,6 +17,9 @@
 #include "SkeletonX.h"
 #include "FHierrarhyVisual.h"
 #include "SkeletonAnimated.h"
+#ifndef _EDITOR
+#include "GWStreamLog.h"
+#endif
 
 dxRender_Visual* CModelPool::Instance_Create(u32 type)
 {
@@ -261,6 +264,9 @@ dxRender_Visual* CModelPool::Create(const char* name, IReader* data)
 		if (nullptr==Base){
 			// 2. If not found
 			bAllowChildrenDuplicate	= false;
+#ifndef _EDITOR
+			GWStreamTimer gw_st("model", low_name);
+#endif
 			if (data)		Base = Instance_Load(low_name,data,true);
             else			Base = Instance_Load(low_name,true);
 			bAllowChildrenDuplicate	= true;

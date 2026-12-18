@@ -17,6 +17,7 @@ private:
 	//CUIStatic*					m_border;
 	UIHint*						m_hint;
 	u8							m_index;
+	u32							m_next_refresh = 0; // [GW compat]
 
 public:
 						CUIRankingsCoC		(CUIScrollView* parent);

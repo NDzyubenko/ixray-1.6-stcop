@@ -187,8 +187,11 @@ void CRender::LoadPuddles()
 	g_pGameLevel->Puddles.Load();
 }
 
+void GWPrefetchClear(); // [GW compat] dx11Texture.cpp
+
 void CRender::level_Unload()
 {
+	GWPrefetchClear();
 	ResetSceneCapture();
 	ResetSunShadowCache();
 	if (0==g_pGameLevel)		return;

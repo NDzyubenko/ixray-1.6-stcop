@@ -361,5 +361,6 @@ bool DLSSWrapper::Draw(const DrawParameters& params)
 
 DLSSWrapper::~DLSSWrapper()
 {
-	Destroy();
+	// [GW compat] runs at process exit (static object): NGX and the device may be gone by then,
+	// CRender::destroy() releases everything on a normal shutdown
 }

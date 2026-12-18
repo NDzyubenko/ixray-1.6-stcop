@@ -11,6 +11,7 @@
 #include "../../xrEngine/xrTheora_Surface.h"
 
 #include "dxRenderDeviceRender.h"
+#include "GWStreamLog.h"
 
 void resptrcode_texture::create(const char* _name)
 {
@@ -350,6 +351,10 @@ void CTexture::Preload	()
 	m_material = DEV->m_textures_description.GetMaterial(cName);
 }
 
+#ifdef USE_DX11
+bool GWAsyncTexture(CTexture* T); // [GW compat] dx11Texture.cpp
+#endif
+
 void CTexture::Load()
 {
 	PROF_EVENT("CTexture::Load");
@@ -357,6 +362,9 @@ void CTexture::Load()
 	flags.bLoaded = true;
 	if (pSurface)
 		return;
+#ifndef _EDITOR
+	GWStreamTimer gw_st("texture", *cName);
+#endif
 
 	flags.bUser = false;
 	flags.MemoryUsage = 0;
@@ -521,6 +529,11 @@ void CTexture::Load()
 		// Normal texture
 		u32	mem = 0;
 #ifdef USE_DX11
+		if (GWAsyncTexture(this))
+		{
+			PostLoad();
+			return;
+		}
 		pSurface = ::RImplementation.texture_load(*cName, mem, true);
 #else
 		IDirect3DBaseTexture9* baseTexture = ::RImplementation.texture_load(*cName, mem);

@@ -40,6 +40,10 @@
 #include "level_sounds.h"
 #include "Car.h"
 #include "HudPdaAnimator.h"
+#include "alife_simulator.h"
+#include "alife_object_registry.h"
+#include "xrServer_Objects_ALife.h"
+#include "ai_object_location.h"
 #include "trade_parameters.h"
 #include "game_cl_base_weapon_usage_statistic.h"
 #include "MainMenu.h"
@@ -594,6 +598,36 @@ void CLevel::MakeReconnect()
 	}
 }
 
+// [GW compat] tell the renderer which models are about to come online near the actor, so their
+// textures load on its background thread instead of stalling a frame (see dx11Texture.cpp)
+static void GW_FeedPrefetch()
+{
+	static u32 Next = 0;
+	if (Device.dwTimeGlobal < Next) return;
+	Next = Device.dwTimeGlobal + 4000;
+	CActor* A = Actor();
+	if (!A || !ai().get_alife() || !ai().get_game_graph()) return;
+	const auto& Graph = ai().game_graph();
+	if (!Graph.valid_vertex_id(A->ai_location().game_vertex_id())) return;
+	const GameGraph::_LEVEL_ID Level = Graph.vertex(A->ai_location().game_vertex_id())->level_id();
+	const Fvector P = A->Position();
+	const auto& Objects = ai().alife().objects();
+	xr_vector<std::pair<float, const char*>> List;
+	for (const auto& It : Objects.objects())
+	{
+		CSE_ALifeDynamicObject* O = It.second;
+		CSE_Visual* V = smart_cast<CSE_Visual*>(O);
+		if (!V || !V->get_visual() || !V->get_visual()[0]) continue;
+		CSE_ALifeDynamicObject* Top = O;
+		for (int i = 0; i < 4 && Top && Top->ID_Parent != 0xffff; ++i) Top = Objects.object(Top->ID_Parent, true);
+		if (!Top || !Graph.valid_vertex_id(Top->m_tGraphID) || Graph.vertex(Top->m_tGraphID)->level_id() != Level) continue;
+		const float D = Top->o_Position.distance_to(P);
+		if (D < 350.f) List.emplace_back(D, V->get_visual());
+	}
+	std::sort(List.begin(), List.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+	for (const auto& It : List) GW_PrefetchVisual(It.second);
+}
+
 void CLevel::OnFrame()
 {
 #ifdef DEBUG
@@ -604,6 +638,8 @@ void CLevel::OnFrame()
 	{
 		GCondlistGC->Update();
 	}
+
+	GW_FeedPrefetch();
 
 	Fvector	temp_vector;
 	m_feel_deny.feel_touch_update(temp_vector, 0.f);
