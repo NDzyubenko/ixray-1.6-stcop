@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "uber_deffer.h"
+#include "../../xrCore/GWLogLimit.h"
 
 #include "dxRenderDeviceRender.h"
 void fix_texture_name(LPSTR fn);
@@ -73,7 +74,10 @@ void uber_deffer(CBlender_Compile& C, bool hq, const char* vs, const char* ps, b
 		}
 		else
 		{
-			if (dt && dt[0])
+			static std::atomic<u32> s_gw_cnt{0}; // [GW compat]
+			if (!GWLogAllow(s_gw_cnt, "texture has no detail bump"))
+				;
+			else if (dt && dt[0])
 			{
 				Msg("! Texture [%s] has no detail bump [%s]", C.L_textures[0].c_str(), dt);
 			}

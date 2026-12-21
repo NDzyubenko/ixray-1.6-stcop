@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../xrCore/GWLogLimit.h"
 #include "string_table.h"
 #include "xr_level_controller.h"
 #include "../xrCore/FormatParsers/XML/xrXMLParser.h"
@@ -199,7 +200,8 @@ void CStringTable::Load	(const char* xml_file_full)
 		if (isDublicate)
 		{
 			//VERIFY3(!isDublicate, "duplicate string table id", string_name);
-			Msg("! duplicate string table id: %s", string_name);
+			static std::atomic<u32> s_gw_cnt{0}; // [GW compat]
+			if (GWLogAllow(s_gw_cnt, "duplicate string table id", 10)) Msg("! duplicate string table id: %s", string_name);
 		}
 
 		const char* string_text		= uiXml.Read(uiXml.GetRoot(), "string:text", i,  nullptr);
@@ -245,7 +247,8 @@ void CStringTable::LoadFallback	(const char* xml_file_full)
 		if (isDublicate)
 		{
 			//VERIFY3(!isDublicate, "duplicate string table id", string_name);
-			Msg("! duplicate fallback string table id: %s", string_name);
+			static std::atomic<u32> s_gw_cnt{0}; // [GW compat]
+			if (GWLogAllow(s_gw_cnt, "duplicate fallback string table id", 3)) Msg("! duplicate fallback string table id: %s", string_name);
 			pData->FallbackBindingTemplates.erase(string_name);
 		}
 

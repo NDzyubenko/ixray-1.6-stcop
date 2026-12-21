@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "../xrCore/GWLogLimit.h"
 #include "pch_script.h"
 #include "xrServer.h"
 #include "xrMessages.h"
@@ -3302,7 +3303,8 @@ bool xrServer::Process_event_reject(NET_Packet& P, const ClientID sender, const 
 	xr_vector<u16>::iterator c = std::find(C.begin(), C.end(), id_entity);
 	if (c == C.end())
 	{
-		Msg("! ERROR: SV: can't find children [%d] of parent [%d]", id_entity, id_parent);
+		static std::atomic<u32> s_gw_cnt{0}; // [GW compat]
+		if (GWLogAllow(s_gw_cnt, "SV: can't find children", 10)) Msg("! ERROR: SV: can't find children [%d] of parent [%d]", id_entity, id_parent);
 		return false;
 	}
 

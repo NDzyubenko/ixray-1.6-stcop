@@ -1,4 +1,5 @@
 #pragma once
+#include <mutex>
 
 enum : u32
 {
@@ -47,6 +48,9 @@ class CRegistrator
 {
 	bool changed;
 	bool in_process;
+	// [GW compat] the game thread adds/removes objects while the main thread runs the render phase:
+	// without a lock it sees a reallocated vector or calls an object that was just deleted
+	std::recursive_mutex guard;
 	
 	void cleanup_invalidated_objects()
 	{
@@ -77,6 +81,7 @@ public:
 			return;
 		}
 
+		std::lock_guard<std::recursive_mutex> lock(guard);
 		PureReg<T> reg_entry { static_cast<T*>(pure_object), priority };
 		pure_objects.push_back(reg_entry);
 
@@ -98,6 +103,7 @@ public:
 			return;
 		}
 
+		std::lock_guard<std::recursive_mutex> lock(guard);
 		T* const target = static_cast<T*>(to_remove);
 		for (PureReg<T>& reg_entry : pure_objects)
 		{
@@ -120,6 +126,7 @@ public:
 	template<void (T::*pureMethod)()>
 	void Process()
 	{
+		std::lock_guard<std::recursive_mutex> lock(guard);
 		if (pure_objects.empty())
 			return;
 		

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../xrCore/GWLogLimit.h"
 
 #include <memory>
 #include <DirectXTex.h>
@@ -687,7 +688,8 @@ _DDS_2D:
 				imageInfo = Decompressed.GetMetadata();
 				hr = CreateTextureEx(RDevice, Decompressed.GetImages(), Decompressed.GetImageCount(), imageInfo,
 					usage, bindFlags, cpuAccessFlags, miscFlags, CREATETEX_FLAGS::CREATETEX_DEFAULT, &pTexture2D);
-				if (SUCCEEDED(hr) && pTexture2D)
+				static std::atomic<u32> s_gw_cnt{0};
+				if (SUCCEEDED(hr) && pTexture2D && GWLogAllow(s_gw_cnt, "unaligned compressed texture"))
 					Msg("~ [GW compat] texture '%s' %ux%u is block-compressed with an unaligned size, loaded uncompressed", fname, (u32)imageInfo.width, (u32)imageInfo.height);
 			}
 		}

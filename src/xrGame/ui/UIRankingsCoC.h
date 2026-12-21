@@ -18,6 +18,10 @@ private:
 	UIHint*						m_hint;
 	u8							m_index;
 	u32							m_next_refresh = 0; // [GW compat]
+	bool						m_owner_update = false; // [GW compat]
+public:
+	void						RefreshFromOwner() { m_owner_update = true; Update(); m_owner_update = false; } // [GW compat]
+private:
 
 public:
 						CUIRankingsCoC		(CUIScrollView* parent);

@@ -49,6 +49,10 @@ void CUIRankingsCoC::Update()
 {
 	// [GW compat] the row used to stop updating once shown: a stalker who died (or a list re-sorted on the
 	// next PDA open) kept his old name and rank. Re-read the row twice a second instead.
+	// Called both by the ranking window and, once the row is in the list, by the list's own child loop:
+	// adding or removing it there would break that loop, so only the owner's call refreshes a listed row.
+	if (ParentHasMe() && !m_owner_update)
+		return;
 	if (Device.dwTimeGlobal < m_next_refresh)
 		return;
 	m_next_refresh = Device.dwTimeGlobal + 500;

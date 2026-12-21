@@ -27,6 +27,10 @@ private:
 	u32						m_used_time;
 	u16						m_lastHitBoneID = u16(-1);
 	ALife::_OBJECT_ID		m_lastHitWhoID = ALife::_OBJECT_ID(-1);
+public:
+	// [GW compat] damage taken is scaled by this (scripts: set_hit_damage_factor); leaders take less on hard difficulties
+	float					m_gw_hit_factor = 1.f;
+private:
 	xr_atomic_bool HudInfoHidden{ false };
 public:
 	virtual CEntityAlive*		cast_entity_alive		()	{return this;}

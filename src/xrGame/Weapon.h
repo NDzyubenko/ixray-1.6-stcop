@@ -319,6 +319,7 @@ public:
 	const shared_str GetScopeName() const;
 	void UpdateAltScope();
 	shared_str GetNameWithAttachmentScope();
+	int GwScopeVariantIndex() const;
 	bool bReloadSectionScope(const char* section);
 	bool bLoadAltScopesParams(const char* section);
 	void LoadOriginalScopesParams(const char* section);

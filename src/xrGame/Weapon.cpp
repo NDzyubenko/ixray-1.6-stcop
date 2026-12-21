@@ -1401,6 +1401,18 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
 
 	GiveAmmoFromMagToChamber();
 
+	// [GW compat] A scoped variant (section "<parent_section>_<scope>", e.g. wpn_ak74m_ekp) spawned by an NPC loadout
+	// or a stash without the scope flag drew its scope but could not detach it. Mark that scope as attached.
+	if (bUseAltScope && m_eScopeStatus == ALife::eAddonAttachable && !IsScopeAttached())
+	{
+		const int idx = GwScopeVariantIndex();
+		if (idx >= 0)
+		{
+			m_flagsAddOnState |= CSE_ALifeItemWeapon::eWeaponAddonScope;
+			m_cur_scope = (u8)idx;
+		}
+	}
+
 	UpdateAltScope();
 	UpdateAddonsVisibility();
 	UpdateHUDAddonsVisibility();
@@ -4821,6 +4833,9 @@ void CWeapon::UpdateAltScope()
 	shared_str sectionNeedLoad;
 
 	sectionNeedLoad = IsScopeAttached() ? GetNameWithAttachmentScope() : m_section_id;
+	// [GW compat] a scoped variant without its scope looks like its parent (bare) weapon
+	if (!IsScopeAttached() && GwScopeVariantIndex() >= 0)
+		sectionNeedLoad = pSettings->r_string(m_section_id.c_str(), "parent_section");
 
 	if (!pSettings->section_exist(sectionNeedLoad))
 		return;
@@ -4851,6 +4866,23 @@ void CWeapon::UpdateAltScope()
 	}
 
 	hud_sect_cache = hud_sect;
+}
+
+// [GW compat] index in m_scopes of the scope a "<parent_section>_<scope>" section is named after, or -1
+int CWeapon::GwScopeVariantIndex() const
+{
+	if (!pSettings->line_exist(m_section_id.c_str(), "parent_section"))
+		return -1;
+	const char* parent = pSettings->r_string(m_section_id.c_str(), "parent_section");
+	const char* self_sect = m_section_id.c_str();
+	const size_t plen = xr_strlen(parent);
+	if (!pSettings->section_exist(parent) || xr_strcmp(parent, self_sect) == 0 || strncmp(self_sect, parent, plen) != 0 || self_sect[plen] != '_')
+		return -1;
+	const char* suffix = self_sect + plen + 1;
+	for (u32 i = 0; i < m_scopes.size(); ++i)
+		if (xr_strcmp(m_scopes[i].c_str(), suffix) == 0)
+			return (int)i;
+	return -1;
 }
 
 shared_str CWeapon::GetNameWithAttachmentScope()

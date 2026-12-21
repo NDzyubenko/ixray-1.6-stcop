@@ -16,6 +16,7 @@
 #include "script_game_object.h"
 #include "GameObject.h"
 #include "Level.h"
+#include <typeinfo>
 
 CScriptBinder::CScriptBinder		()
 {
@@ -151,15 +152,64 @@ void CScriptBinder::set_object(CScriptBinderObject* object)
 	}
 }
 
+// [GW compat] runs the binder update under SEH to record what a native fault inside a script call was
+static DWORD g_gw_seh_code = 0;
+static void* g_gw_seh_addr = nullptr;
+static void* g_gw_seh_frames[48];
+static USHORT g_gw_seh_nframes = 0;
+static int GWSehFilter(EXCEPTION_POINTERS* ep)
+{
+	g_gw_seh_nframes = RtlCaptureStackBackTrace(0, 48, g_gw_seh_frames, nullptr);
+	g_gw_seh_code = ep->ExceptionRecord->ExceptionCode;
+	g_gw_seh_addr = ep->ExceptionRecord->ExceptionAddress;
+	return EXCEPTION_CONTINUE_SEARCH; // only record; the C++ handlers below still run
+}
+static void GWBinderUpdate(CScriptBinderObject* obj, u32 dt)
+{
+	__try { obj->shedule_Update(dt); }
+	__except (GWSehFilter(GetExceptionInformation())) {}
+}
+
 void CScriptBinder::shedule_Update(u32 time_delta)
 {
 	PROF_EVENT("CScriptBinder::shedule_Update");
 	if (m_object)
 	{
 		try {
-			m_object->shedule_Update(time_delta);
+			g_gw_seh_code = 0;
+			GWBinderUpdate(m_object, time_delta);
+		}
+		catch (const char* e) {
+			// luabind error callback (CScriptEngine::lua_error) throws the Lua error text
+			lua_State* L = g_pScriptEngine->lua();
+			Msg("! [GW compat] script binder update of [%s]: lua error: %s | stack top type %s", m_object->m_object ? m_object->m_object->Name() : "?",
+				e ? e : "(null)", L && lua_gettop(L) > 0 ? lua_typename(L, lua_type(L, -1)) : "-");
+			g_pScriptEngine->print_stack();
+			clear();
+		}
+		catch (std::exception& e) {
+			Msg("! [GW compat] script binder update of [%s]: C++ exception %s: %s", m_object->m_object ? m_object->m_object->Name() : "?", typeid(e).name(), e.what());
+			g_pScriptEngine->print_stack();
+			clear();
 		}
 		catch (...) {
+			// [GW compat] a Lua error here drops the binder for the rest of the session; say so in the log
+			// (gw_ixray_compat wraps the actor binder update in pcall, so this should not happen for the actor)
+			HMODULE mod = nullptr;
+			char mod_name[MAX_PATH] = "?";
+			if (g_gw_seh_addr && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)g_gw_seh_addr, &mod))
+				GetModuleFileNameA(mod, mod_name, MAX_PATH);
+			Msg("! [GW compat] script binder update of [%s] failed (SEH 0x%08x at %s+0x%llx), its script binder is removed",
+				m_object->m_object ? m_object->m_object->Name() : "?", g_gw_seh_code, mod_name,
+				(unsigned long long)((char*)g_gw_seh_addr - (char*)mod));
+			for (USHORT i = 0; i < g_gw_seh_nframes; ++i)
+			{
+				HMODULE fm = nullptr;
+				char fn[MAX_PATH] = "?";
+				if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)g_gw_seh_frames[i], &fm))
+					GetModuleFileNameA(fm, fn, MAX_PATH);
+				Msg("!   frame %u: %s+0x%llx", i, strrchr(fn, '\\') ? strrchr(fn, '\\') + 1 : fn, (unsigned long long)((char*)g_gw_seh_frames[i] - (char*)fm));
+			}
 			g_pScriptEngine->print_stack();
 			clear();
 		}

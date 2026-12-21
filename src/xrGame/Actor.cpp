@@ -2617,8 +2617,14 @@ void CActor::UpdatePlayerView()
 		UpdateMotionIcon(mstate_real);
 	};
 }
+// [GW compat] Global War keeps artefacts at full condition unless its "artefact degradation" option is on;
+// gw_ixray_compat sets g_artefact_degradation from that option on game start
+int g_artefact_degradation = 0;
+
 void CActor::UpdateConditionArtefacts()
 {
+	if (!g_artefact_degradation)
+		return;
 	static u32 _tmr = 0;
 
 	if (_tmr && Device.dwTimeGlobal < _tmr)
@@ -2726,6 +2732,8 @@ xr_map<ALife::EHitType, shared_str> hit_to_section =
 
 void CActor::HitArtefactsCondition(SHit& hit)
 {
+	if (!g_artefact_degradation)
+		return;
 	if (hit.power <= 0.0f)
 		return;
 

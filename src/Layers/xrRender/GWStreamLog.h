@@ -4,6 +4,7 @@
 #ifndef _EDITOR
 #include "../../xrEngine/device.h"
 #include "../../xrEngine/IGame_Level.h"
+#include "../../xrCore/GWLogLimit.h"
 
 struct GWStreamTimer
 {
@@ -17,7 +18,8 @@ struct GWStreamTimer
 	{
 		if (!on) return;
 		const float ms = t.GetElapsed_sec() * 1000.f;
-		if (ms >= 2.f) Msg("~ [stream] %s %s %.1f ms frame %u", kind, name, ms, Device.dwFrame);
+		static std::atomic<u32> s_gw_cnt{0};
+		if (ms >= 8.f && GWLogAllow(s_gw_cnt, "[stream] timings", 40)) Msg("~ [stream] %s %s %.1f ms frame %u", kind, name, ms, Device.dwFrame);
 	}
 };
 #endif

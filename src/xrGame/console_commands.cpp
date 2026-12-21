@@ -2805,8 +2805,12 @@ void CCC_RegisterCommands()
 	CMD3(CCC_Mask64, "ai_dbg_lua", &psAI_Flags, aiLua);
 #endif // MASTER_GOLD
 
+	CMD4(CCC_Integer, "lua_gcstep", &psLUA_GCSTEP, 0, 1000); // [GW compat] 0 = no forced step
+	{
+		extern int g_artefact_degradation;
+		CMD4(CCC_Integer, "g_artefact_degradation", &g_artefact_degradation, 0, 1); // [GW compat]
+	}
 #ifdef DEBUG
-	CMD4(CCC_Integer, "lua_gcstep", &psLUA_GCSTEP, 1, 1000);
 	CMD3(CCC_Mask64, "ai_debug", &psAI_Flags, aiDebug);
 	CMD3(CCC_Mask64, "ai_dbg_brain", &psAI_Flags, aiBrain);
 	CMD3(CCC_Mask64, "ai_dbg_motion", &psAI_Flags, aiMotion);

@@ -808,7 +808,10 @@ void	CLevel::script_gc				()
 		}catch (...) {}
 	}
 	PROF_EVENT("CLevel::script_gc");
-	try{lua_gc	(ai().script_engine().lua(), LUA_GCSTEP, psLUA_GCSTEP);}catch (...) {}
+	// [GW compat] lua_gcstep 0 leaves the pace to Lua's own allocation-driven collector (setpause/setstepmul):
+	// the forced per-frame step kept a GC cycle running about once a second on GW's busy heap
+	if (psLUA_GCSTEP > 0)
+		try{lua_gc	(ai().script_engine().lua(), LUA_GCSTEP, psLUA_GCSTEP);}catch (...) {}
 }
 
 #ifdef DEBUG_PRECISE_PATH

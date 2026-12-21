@@ -610,6 +610,8 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
 		.def("has_upgrade",					&CScriptGameObject::HasUpgrade)
 		.def("iterate_installed_upgrades",	&CScriptGameObject::IterateInstalledUpgrades)
         .def("set_health_ex",				&CScriptGameObject::SetHealthEx)
+        .def("set_hit_damage_factor",		&CScriptGameObject::SetHitDamageFactor)
+        .def("get_hit_damage_factor",		&CScriptGameObject::GetHitDamageFactor)
 
 		// 2055
 		.def("get_cutscene_visual",			&CScriptGameObject::GetCutsceneVisual)

@@ -989,6 +989,9 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
 		if (CurrentGameUI())
 		{
 			CurrentGameUI()->HideShownDialogs();
+			// [GW compat] script HUD windows (AddDialogToRender from Lua) are freed with the old Lua state while
+			// loading; the game thread then updated dangling windows (AV in CUIWindow::Update on quickload)
+			CurrentGameUI()->ForgetAllDialogsToRender();
 			CurrentGameUI()->UIMainIngameWnd->reset_ui();
 			CurrentGameUI()->PdaMenu()->Reset();
 		}

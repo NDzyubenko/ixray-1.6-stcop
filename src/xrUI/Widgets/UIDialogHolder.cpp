@@ -298,6 +298,25 @@ void CDialogHolder::OnFrame()
 		m_dialogsToRender.pop_back();
 }
 
+void CDialogHolder::ForgetAllDialogsToRender()
+{
+	xrCriticalSectionGuard Guard(DialogsLock);
+	u32 count = 0;
+	for (auto* Dialogs : {&m_dialogsToRender, &m_dialogsToRender_new})
+	{
+		for (auto& Item : *Dialogs)
+		{
+			if (Item.wnd)
+				++count;
+			Item.enabled = false;
+			Item.wnd = nullptr;
+		}
+	}
+	m_dialogsToRender_new.clear();
+	if (count)
+		Msg("~ [GW compat] save reload: %u HUD windows dropped before the script engine restarts", count);
+}
+
 void CDialogHolder::CleanInternals()
 {
 	xrCriticalSectionGuard Guard(DialogsLock);

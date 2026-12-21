@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../xrCore/GWLogLimit.h"
 
 #include "TextureDescrManager.h"
 
@@ -276,8 +277,10 @@ void CTextureDescrMngr::LoadTHM(const char* initial)
 				xr_strcat(pathBumpDds, ".dds");
 				xr_strcat(pathBumpThm, ".thm");
 
+				static std::atomic<u32> s_gw_cnt{0}; // [GW compat] rate-limited, see GWLogLimit.h
 				if (tp.bump_name == "")
 				{
+					if (GWLogAllow(s_gw_cnt, "bumpmap not found"))
 					Msg("! Missing bumpmap reference\n"
 						"  Texture: %s\n"
 						"  Reason: Bumpmap name is empty\n",
@@ -285,6 +288,7 @@ void CTextureDescrMngr::LoadTHM(const char* initial)
 				}
 				else if (!FS.exist(pathBumpDds) && !FS.exist(pathBumpThm))
 				{
+					if (GWLogAllow(s_gw_cnt, "bumpmap not found"))
 					Msg("! Bumpmap texture not found\n"
 						"  Bumpmap name: %s\n"
 						"  Source texture: %s\n"

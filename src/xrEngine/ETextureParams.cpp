@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "ETextureParams.h"
+#include "../xrCore/GWLogLimit.h"
 
 STextureParams::TFillPropImpl STextureParams::FillPropImpl;
 
@@ -127,7 +128,8 @@ static bool FindAndValidateChunk(IReader& F, u32 ID, bool& IncorrectChunk)
 								length++;
 							}
 							
-							Msg("! THM chunk THM_CHUNK_... fixed, wrong size = %d, correct size = %d", dwSize, length);
+							static std::atomic<u32> s_gw_cnt{0}; // [GW compat]
+							if (GWLogAllow(s_gw_cnt, "THM chunk fixed")) Msg("! THM chunk THM_CHUNK_... fixed, wrong size = %d, correct size = %d", dwSize, length);
 							IncorrectChunk = true;
 						}
 					}

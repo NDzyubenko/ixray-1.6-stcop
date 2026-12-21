@@ -514,9 +514,9 @@ void CUIRankingWnd::update_ranking_heavy()
 		//Alundaio: CoC Ranking
 		RANKINGCOC_VEC_IT begin = m_coc_ranking_vec.begin(), end = m_coc_ranking_vec.end();
 		for (; begin != end; begin++)
-			(*begin)->Update();
+			(*begin)->RefreshFromOwner(); // [GW compat]
 
-		m_coc_ranking_actor->Update();
+		m_coc_ranking_actor->RefreshFromOwner();
 		//-Alundaio
 	}
 	get_best_monster();

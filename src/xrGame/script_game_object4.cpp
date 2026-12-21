@@ -418,6 +418,20 @@ void CScriptGameObject::stop_particles(const char* pname, const char* bone)
 	}
 }
 
+// [GW compat] scale the damage this creature takes (1 = normal)
+void CScriptGameObject::SetHitDamageFactor(float k)
+{
+	if (CEntityAlive* obj = smart_cast<CEntityAlive*>(&object()))
+		obj->m_gw_hit_factor = k > 0.f ? k : 1.f;
+}
+
+float CScriptGameObject::GetHitDamageFactor() const
+{
+	if (CEntityAlive* obj = smart_cast<CEntityAlive*>(&object()))
+		return obj->m_gw_hit_factor;
+	return 1.f;
+}
+
 // Directly set entity health instead of going throuhg normal health property which operates on delta
 void CScriptGameObject::SetHealthEx(float hp)
 {

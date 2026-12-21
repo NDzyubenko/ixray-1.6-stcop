@@ -48,6 +48,8 @@ public:
 	void					SetMainInputReceiver			(CUIDialogWnd* ir, bool _find_remove);
 	void					AddDialogToRender				(CUIWindow* pDialog);
 	void					RemoveDialogToRender			(CUIWindow* pDialog);
+	// [GW compat] drops every render-only dialog (script HUD windows) without touching them: their Lua owner is about to go away
+	void					ForgetAllDialogsToRender		();
 	virtual void	_BCL	OnFrame							();
 	virtual bool			UseIndicators					()						{return true;}
 

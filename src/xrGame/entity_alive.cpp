@@ -324,6 +324,8 @@ void CEntityAlive::HitImpulse	(float /**amount/**/, Fvector& /**vWorldDir/**/, F
 void CEntityAlive::Hit(SHit* pHDS)
 {
 	SHit HDS = *pHDS;
+	if (m_gw_hit_factor != 1.f)
+		HDS.power *= m_gw_hit_factor;
 	m_lastHitBoneID = HDS.boneID;
 	m_lastHitWhoID = HDS.who ? HDS.who->ID() : ALife::_OBJECT_ID(-1);
 	//-------------------------------------------------------------------

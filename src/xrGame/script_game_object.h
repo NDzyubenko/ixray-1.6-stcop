@@ -932,6 +932,8 @@ public:
 			void				inactualize_game_path();
 
 			void				SetHealthEx(float hp); //AVO
+			void				SetHitDamageFactor(float k);
+			float				GetHitDamageFactor() const;
 			float				GetLuminocityHemi();
 			float				GetLuminocity();
 			bool				Use(CScriptGameObject* obj);
